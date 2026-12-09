@@ -1,5 +1,6 @@
 // Title, pause and game-over curtains, drawn over the live table.
 
+import { CONSTELLATIONS } from '../rules/constellations.js';
 import { fmt } from '../rules/game-session.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
 
@@ -88,48 +89,113 @@ export function drawPause(ctx) {
   spacedText(ctx, 'P to resume  ·  ESC to quit to the title', CX, 420, 1);
 }
 
+const FINALE_STAGE = ['not reached', 'begun', 'aligned', 'sky restored', 'dome opened', 'WON'];
+
+/**
+ * The results: the observatory's log of this game. Score and personal best, the constellations this
+ * game restored with the gift each one gave, what was achieved, the lifetime Atlas, and the next
+ * constellation to chase. Every number is the session's own tally or the stored records.
+ */
 export function drawGameOver(ctx, session, records, time, isRecord) {
-  veil(ctx, 0.6);
-  card(ctx, CX - 260, 170, 520, 460);
-  ctx.fillStyle = withAlpha(C.parchment, 0.65);
+  const t = session.tally;
+  veil(ctx, 0.62);
+  const x0 = CX - 380;
+  const y0 = 110;
+  card(ctx, x0, y0, 760, 580);
+  const won = t.finale >= 5;
+  ctx.fillStyle = withAlpha(won ? '#fff3c9' : C.parchment, 0.75);
   ctx.font = font(13, '700');
-  spacedText(ctx, 'THE DOME CLOSES', CX, 216, 6);
+  spacedText(ctx, won ? 'THE SKY IS RESTORED' : 'THE DOME CLOSES', CX, y0 + 40, 6);
   ctx.fillStyle = '#fff3d6';
-  ctx.font = font(48, '700');
+  ctx.font = font(50, '700');
   ctx.shadowColor = withAlpha(C.solar, 0.8);
   ctx.shadowBlur = 18;
-  spacedText(ctx, fmt(session.score), CX, 278, 2);
+  spacedText(ctx, fmt(session.score), CX, y0 + 98, 2);
   ctx.shadowBlur = 0;
-  if (session.practice) {
+  ctx.font = font(14, '700');
+  if (session.practice || session.demo) {
     ctx.fillStyle = C.lunar;
-    ctx.font = font(13, '700');
-    spacedText(ctx, 'PRACTICE GAME · NOT RECORDED', CX, 308, 2);
-  } else if (isRecord) {
+    spacedText(ctx, session.demo ? 'DEMO PLAY · NOT RECORDED' : 'PRACTICE GAME · NOT RECORDED', CX, y0 + 128, 2);
+  } else if (isRecord && records.best === session.score) {
     ctx.fillStyle = withAlpha(C.solar, 0.6 + 0.4 * Math.sin(time * 6));
-    ctx.font = font(15, '700');
-    spacedText(ctx, 'A NEW RECORD FOR THE ATLAS', CX, 308, 3);
+    spacedText(ctx, 'NEW PERSONAL BEST', CX, y0 + 128, 3);
+  } else {
+    ctx.fillStyle = withAlpha(C.parchment, 0.7);
+    spacedText(ctx, `PERSONAL BEST ${fmt(records.best)}${isRecord ? '  ·  INTO THE TOP FIVE' : ''}`, CX, y0 + 128, 1.5);
   }
-  const restored = session.progress.restoredCount();
-  ctx.fillStyle = C.brassHi;
-  ctx.font = font(14, '600');
-  spacedText(ctx, `${restored} of 5 constellations restored`, CX, 342, 1);
-  for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i < restored ? '#fff3d6' : 'rgba(150,160,210,0.3)';
-    star(ctx, CX - 80 + i * 40, 370, 9, 5, 0.45);
+
+  // The five constellations: restored this game in full colour with their gift, the rest dark.
+  CONSTELLATIONS.forEach((c, i) => {
+    const cx = x0 + 96 + i * 142;
+    const cy = y0 + 182;
+    const on = t.restored.has(c.id);
+    if (on) glow(ctx, cx, cy, 34, c.color, 0.7);
+    ctx.fillStyle = on ? c.color : 'rgba(140,150,200,0.25)';
+    star(ctx, cx, cy, 15, 5, 0.45);
     ctx.fill();
-  }
+    ctx.fillStyle = on ? '#fff3d6' : withAlpha(C.parchment, 0.4);
+    ctx.font = font(11, '700');
+    spacedText(ctx, c.name.replace(/^THE /, ''), cx, cy + 34, 1);
+    ctx.fillStyle = on ? withAlpha(c.color, 0.95) : withAlpha(C.parchment, 0.3);
+    ctx.font = font(10, '600');
+    spacedText(ctx, on ? `✦ ${c.gift}` : 'not restored', cx, cy + 50, 0.5);
+  });
+
+  // This game's log.
+  const rows = [
+    ['BEST COMBO', `×${t.bestCombo}`], ['MAJOR SHOTS', t.shots], ['MULTIBALLS', t.multiballs], ['SYZYGIES', t.syzygies],
+    ['JACKPOTS', t.jackpots], ['SUPER JACKPOTS', t.supers], ['FINALE', FINALE_STAGE[t.finale]], ['CONSTELLATIONS', `${t.restored.size} of 5`],
+  ];
+  ctx.fillStyle = withAlpha(C.brassHi, 0.85);
+  ctx.font = font(11, '700');
+  spacedText(ctx, 'THIS GAME', x0 + 200, y0 + 278, 3);
+  rows.forEach(([k, v], i) => {
+    const ry = y0 + 306 + i * 24;
+    ctx.fillStyle = withAlpha(C.parchment, 0.6);
+    ctx.font = font(12, '600');
+    spacedText(ctx, k, x0 + 60, ry, 1.2, 'left');
+    ctx.fillStyle = '#fff3d6';
+    ctx.font = font(15, '700');
+    spacedText(ctx, String(v), x0 + 340, ry, 0.5, 'right');
+  });
+
+  // The lifetime Atlas and the records.
+  const a = records.atlas;
+  const rx = x0 + 420;
+  ctx.fillStyle = withAlpha(C.brassHi, 0.85);
+  ctx.font = font(11, '700');
+  spacedText(ctx, 'THE OBSERVATORY ATLAS', rx + 140, y0 + 278, 3);
+  ctx.fillStyle = withAlpha(C.parchment, 0.75);
+  ctx.font = font(12, '400');
+  spacedText(ctx, `${a.games} games · best combo ×${a.bestCombo} · ${a.jackpots} jackpots · ${a.finales} finales won`, rx + 140, y0 + 302, 0.3);
+  CONSTELLATIONS.forEach((c, i) => {
+    const n = a.restored[c.id] ?? 0;
+    const bx = rx + 20 + i * 56;
+    ctx.fillStyle = n ? c.color : 'rgba(140,150,200,0.25)';
+    star(ctx, bx + 10, y0 + 326, 7, 5, 0.45);
+    ctx.fill();
+    ctx.fillStyle = withAlpha(C.parchment, 0.8);
+    ctx.font = font(11, '700');
+    spacedText(ctx, `×${n}`, bx + 22, y0 + 330, 0, 'left');
+  });
   ctx.fillStyle = withAlpha(C.parchment, 0.6);
-  ctx.font = font(12, '700');
-  spacedText(ctx, 'OBSERVATORY RECORDS', CX, 418, 3);
+  ctx.font = font(11, '700');
+  spacedText(ctx, 'RECORDS', rx + 140, y0 + 370, 3);
   records.list.slice(0, 5).forEach((r, i) => {
     const mine = r.score === session.score && isRecord;
     ctx.fillStyle = mine ? C.solar : withAlpha(C.parchment, 0.85);
-    ctx.font = font(14, mine ? '700' : '400');
-    spacedText(ctx, `${i + 1}.`, CX - 150, 446 + i * 24, 0, 'left');
-    spacedText(ctx, fmt(r.score), CX + 30, 446 + i * 24, 1, 'right');
-    spacedText(ctx, `${r.stars}★  ${r.date}`, CX + 60, 446 + i * 24, 0.5, 'left');
+    ctx.font = font(13, mine ? '700' : '400');
+    spacedText(ctx, `${i + 1}.`, rx + 40, y0 + 394 + i * 21, 0, 'left');
+    spacedText(ctx, fmt(r.score), rx + 190, y0 + 394 + i * 21, 1, 'right');
+    spacedText(ctx, `${r.stars}★  ${r.date}`, rx + 206, y0 + 394 + i * 21, 0.4, 'left');
   });
+
+  // The reason to go again: the first constellation this game left dark.
+  const next = CONSTELLATIONS.find((c) => !t.restored.has(c.id));
+  ctx.fillStyle = withAlpha(next ? next.color : '#fff3c9', 0.95);
+  ctx.font = font(14, '700');
+  spacedText(ctx, next ? `NEXT SKY: restore ${next.name} — ${next.hint}` : 'Every constellation restored: open the dome again', CX, y0 + 520, 0.8);
   ctx.fillStyle = withAlpha('#fff3d6', 0.55 + 0.45 * Math.sin(time * 4));
   ctx.font = font(15, '700');
-  spacedText(ctx, 'ENTER to play again  ·  ESC for the title', CX, 600, 2);
+  spacedText(ctx, 'ENTER to play again  ·  ESC for the title', CX, y0 + 554, 2);
 }

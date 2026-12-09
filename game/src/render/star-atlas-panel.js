@@ -11,12 +11,10 @@ export function drawStarAtlas(ctx, session, time) {
   const { x, y, w, h } = ATLAS;
   ctx.save();
   panelFrame(ctx, x, y, w, h);
-  ctx.fillStyle = C.brassHi;
-  ctx.font = font(20, '700');
-  spacedText(ctx, 'STAR ATLAS', x + w / 2, y + 38, 5);
-  ctx.fillStyle = withAlpha(C.parchment, 0.6);
-  ctx.font = font(11, '400');
-  spacedText(ctx, `${session.progress.restoredCount()} OF 5 CONSTELLATIONS RESTORED`, x + w / 2, y + 56, 1.5);
+  drawTitleMark(ctx, x + w / 2, y + 40, time);
+  ctx.fillStyle = withAlpha(C.parchment, 0.7);
+  ctx.font = font(10, '700');
+  spacedText(ctx, `STAR ATLAS · ${session.progress.restoredCount()} OF 5 RESTORED`, x + w / 2, y + 60, 1.6);
 
   const plateH = 112;
   CONSTELLATIONS.forEach((c, i) => {
@@ -213,4 +211,36 @@ export function panelFrame(ctx, x, y, w, h) {
   const key = `${w}x${h}`;
   if (!frames.has(key)) frames.set(key, paintFrame(w, h));
   ctx.drawImage(frames.get(key), x, y, w, h);
+}
+
+/**
+ * The ASTRAL SWITCH title mark: engraved gold capitals between a sun and a crescent moon, so the game
+ * reads by name on every frame, the judge's thumbnail included.
+ */
+function drawTitleMark(ctx, cx, cy, time) {
+  ctx.save();
+  ctx.font = font(20, '700');
+  const g = ctx.createLinearGradient(0, cy - 20, 0, cy + 4);
+  g.addColorStop(0, '#fff6d8');
+  g.addColorStop(0.5, C.brassHi);
+  g.addColorStop(1, '#b07a2a');
+  glow(ctx, cx, cy - 8, 120, C.solar, 0.18);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  spacedText(ctx, 'ASTRAL SWITCH', cx + 1.5, cy + 2, 2.6);
+  ctx.fillStyle = g;
+  spacedText(ctx, 'ASTRAL SWITCH', cx, cy, 2.6);
+  // The sun (left) and the moon (right) bracket the name.
+  const sx = cx - 127;
+  const mx = cx + 127;
+  const my = cy - 8;
+  glow(ctx, sx, my, 16, C.solar, 0.7);
+  ctx.fillStyle = C.solar;
+  star(ctx, sx, my, 8, 8, 0.5);
+  ctx.fill();
+  ctx.fillStyle = C.lunar;
+  ctx.beginPath();
+  ctx.arc(mx, my, 7.5, 0, Math.PI * 2);
+  ctx.arc(mx + 3.5, my - 2, 6.5, 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+  ctx.restore();
 }

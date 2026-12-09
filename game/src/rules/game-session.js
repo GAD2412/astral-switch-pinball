@@ -88,6 +88,8 @@ export class GameSession {
     this.kickback = false;
     this.lastShot = new Map();
     this.highlight = null;
+    /** What this game achieved, for the results card and the Atlas records (read only by the HUD). */
+    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0 };
     this.startBall();
     if (this.practice) this.applyPractice(this.practice);
   }
@@ -487,12 +489,15 @@ export class GameSession {
       this.radiant = 0;
       this.say('PHOENIX JACKPOT', fmt(v), '#ffb547', true);
       this.cue('jackpot', { where: 'telescope', v, tier: 'phoenix' });
+      this.tally.jackpots += 1;
     } else if (this.multiball) this.jackpot('telescope');
   }
 
   /** Orbits and ramps: combo, Navigator nodes, and the finale's lit shots. */
   onMajorShot(kind, insert) {
     const level = this.combo.hit(insert);
+    this.tally.shots += 1;
+    this.tally.bestCombo = Math.max(this.tally.bestCombo, level + 1);
     const base = kind === 'orbit' ? SCORE.orbit : kind === 'orrery' ? SCORE.orreryRamp : SCORE.telescopeRamp;
     const mult = cappedMultiplier(this.radiantFactor(), this.repeatFactor(insert));
     const v = this.add(base, mult);
@@ -522,6 +527,7 @@ export class GameSession {
       const sv = this.add(SCORE.syzygy[3], this.radiantFactor());
       this.say('SYZYGY', `Solar · Lunar · Deep aligned  ${fmt(sv)}`, '#fff3c9', true);
       this.cue('event', { name: 'syzygy', v: sv });
+      this.tally.syzygies += 1;
       if (!this.finale) this.light('eclipseGate', 'syzygy');
     } else if (chain.length >= 2) {
       this.say(`SYZYGY ×${chain.length}`, `${route.toUpperCase()} ${fmt(v)} · next: a new route`, routeColor(route));
@@ -545,6 +551,7 @@ export class GameSession {
         this.light('eclipseGate', 'super');
         this.say('ECLIPSE SUPER JACKPOT', fmt(sv), '#ff8fb1', true);
         this.cue('jackpot', { where: 'deep', v: sv, tier: 'super' });
+        this.tally.supers += 1;
       } else if (!p.has('eclipseGate', 'deep1')) this.light('eclipseGate', 'deep1');
       else if (!p.has('eclipseGate', 'deep2')) this.light('eclipseGate', 'deep2');
       else if (p.has('eclipseGate', 'eclipse') && !p.has('eclipseGate', 'super')) this.eclipsePending = true;
@@ -622,6 +629,7 @@ export class GameSession {
     this.ballSave = Math.max(this.ballSave, 10);
     this.ballSaveArmed = true;
     this.light('twinMoons', 'multiball');
+    this.tally.multiballs += 1;
     this.say('TWIN MOON MULTIBALL', 'jackpots: both ramps and the cradle', '#9fd3ff', true);
     this.cue('event', { name: 'multiball' });
   }
@@ -635,6 +643,7 @@ export class GameSession {
     else if (!p.has('twinMoons', 'jackpot2')) this.light('twinMoons', 'jackpot2');
     this.say('JACKPOT', fmt(v), '#e2f3ff', true);
     this.cue('jackpot', { where, v });
+    this.tally.jackpots += 1;
   }
 
   light(id, node) {
@@ -646,6 +655,7 @@ export class GameSession {
       const v = this.add(SCORE.constellation);
       this.say(`${c.name} RESTORED`, `${fmt(v)} · ${this.progress.restoredCount()} of 5`, c.color, true);
       this.cue('constellation', { id });
+      this.tally.restored.add(id);
       if (this.progress.restoredCount() === 5 && !this.finale) setTimeoutFree(this, 2.5, () => this.startFinale());
     }
   }
@@ -676,12 +686,14 @@ export class GameSession {
     };
     feed();
     this.say('THE LAST OBSERVATORY', 'align the switch to DEEP', '#fff3c9', true);
+    this.tally.finale = Math.max(this.tally.finale, 1);
     this.cue('event', { name: 'finale' });
     if (m.switch.pendingRoute() === 'deep') this.finaleAdvance();
   }
 
   finaleAdvance() {
     const f = this.finale;
+    this.tally.finale = Math.max(this.tally.finale, { align: 2, restore: 3, final: 4 }[f.phase] ?? 1);
     if (f.phase === 'align') {
       f.phase = 'restore';
       this.say('RESTORE THE SKY', 'Left Orbit · Telescope · Right Orbit', '#fff3c9', true);
@@ -693,6 +705,7 @@ export class GameSession {
       const v = this.add(SCORE.finale);
       this.say('THE SKY IS RESTORED', fmt(v), '#fff3c9', true);
       this.cue('event', { name: 'finaleWon' });
+      this.tally.finale = 5;
     }
   }
 

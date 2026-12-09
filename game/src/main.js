@@ -228,7 +228,8 @@ function simulate(seconds) {
   session.cues = [];
   if (state === 'play' && session.over) {
     state = 'over';
-    wasRecord = session.practice ? false : records.submit(session.score, session.progress.restoredCount());
+    wasRecord = session.practice ? false : records.submit(session.score, session.tally.restored.size);
+    if (!session.practice) records.addToAtlas(session.tally);
   }
 }
 
@@ -269,8 +270,9 @@ function runScenario(name) {
       if (i % 12 === 0) effects.update(12 * DT, session.machine.world.balls);
     }
     session.cues = [];
+    if (session.over) break;
   }
-  state = 'shot';
+  state = session.over ? 'over' : 'shot';
   time = session.time;
   draw();
   window.__shotReady = true;
