@@ -40,3 +40,13 @@ ball lives more than twice as long and the kickback and ball save return balls t
 again later. Per minute of play the outlane drain rate falls from 1.21 to 0.54. The centre drain
 share rose (7% to 18%) after the outlane mouths were narrowed and the sling corners deadened: the
 ball now leaves more often between the flippers, where nudging and flipper skill matter.
+
+## V3 (Astral Flow)
+
+V3 changes presentation only: the shot guide, effects, event lighting, audio and the results card
+read the game and never write it (the only rules-file edits add counters for the results card and
+point values to presentation cues). The same 100-seed Chrome cohort at limit 2400
+(`docs/metrics-v3-chrome-final.json`) matches V2 (`docs/metrics-v2-chrome-final.json`) in all 27
+fields, wall time aside. With no physics or rules change there was nothing for a holdout cohort to
+guard against, so none was run for V3. Frame timing is in `docs/perf-v3-chrome.json`: render p99
+3.1 to 3.3 ms against V2's 2.8 to 3.0 ms, physics p99 at most 0.9 ms, rAF interval p99 16.8 ms.
