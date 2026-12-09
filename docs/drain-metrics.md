@@ -20,7 +20,7 @@ has play-tested V2.
 | Centre drains (count) | 21 | 69 |
 | Saved drains (ball save) | 29 | 79 |
 | Kickbacks fired | 0 | 145 |
-| Kickbacks that still drained within 3 s | 0 | 4 |
+| Kickbacks that drained again within 4 s | 0 | 4 |
 | Outlane share of drains | 0.931 | 0.82 |
 | Outlane drains per ball | 0.94 | 1.05 |
 | Centre drains per ball | 0.07 | 0.23 |
