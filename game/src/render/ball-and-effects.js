@@ -17,6 +17,7 @@ export class Effects {
     this.trails = new Map();
     this.shake = 0;
     this.flash = null;
+    this.align = null;
   }
 
   sparks(x, y, color, n = 12, speed = 220) {
@@ -50,6 +51,13 @@ export class Effects {
     this.beams.push({ points, color, life, age: 0 });
   }
 
+  /** The Syzygy alignment: 0..1 for the orrery's arms, in over 0.4 s, held, out by 3.2 s. */
+  alignment() {
+    if (!this.align) return 0;
+    const t = this.align.age;
+    return t < 0.4 ? t / 0.4 : t < 2.2 ? 1 : Math.max(0, 1 - (t - 2.2));
+  }
+
   bang(amount) {
     if (this.reduced) return;
     this.shake = Math.max(this.shake, amount);
@@ -60,6 +68,7 @@ export class Effects {
   }
 
   update(dt, balls) {
+    if (this.align && (this.align.age += dt) > 3.2) this.align = null;
     for (const p of this.particles) {
       p.age += dt;
       p.x += p.vx * dt;

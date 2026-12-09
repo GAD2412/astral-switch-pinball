@@ -46,7 +46,10 @@ function brassFill(ctx, x, y, r) {
  * @param lit     how many planets are lit (restored constellations)
  * @param event   0..1 strength of a running event (multiball, Radiant, Eclipse)
  */
-export function drawOrreryMechanism(ctx, phase, route, lit, event, time) {
+/** Bearing of the aligned arms: up and left, toward the Astral Switch turret. */
+const ALIGN_BEARING = -2.2;
+
+export function drawOrreryMechanism(ctx, phase, route, lit, event, time, align = 0) {
   const { x, y } = ORRERY_INSERT;
   const col = ROUTE_COLOR[route] ?? C.solar;
   ctx.save();
@@ -101,7 +104,10 @@ export function drawOrreryMechanism(ctx, phase, route, lit, event, time) {
   ctx.stroke();
   // Arms and planets: the lit ones glow; the rest are dark brass beads.
   ARMS.forEach((arm, i) => {
-    const a = phase * arm.speed + i * 1.3;
+    // Syzygy: every arm swings to the same bearing (toward the Astral Switch) and holds, then lets go.
+    const free = phase * arm.speed + i * 1.3;
+    const d = Math.atan2(Math.sin(ALIGN_BEARING - free), Math.cos(ALIGN_BEARING - free));
+    const a = free + d * align;
     const px = x + Math.cos(a) * arm.r;
     const py = y + Math.sin(a) * arm.r;
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';

@@ -157,7 +157,10 @@ function present(cues, withSound = true) {
         if (c.name === 'syzygy') {
           // The three routes align: light runs from each route's end through the turret to the orrery.
           for (const r of ['solar', 'lunar', 'deep']) effects.beam([ROUTE_END[r], [SWITCH.x, SWITCH.y], [ORRERY_INSERT.x, ORRERY_INSERT.y]], ROUTE_C[r], 1.6);
-          effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 110, 1.2);
+          ['solar', 'lunar', 'deep'].forEach((r, i) => effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, ROUTE_C[r], 80 + i * 26, 1 + i * 0.25));
+          effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 160, 1.6);
+          effects.align = { age: 0 };
+          effects.float(ORRERY_INSERT.x, ORRERY_INSERT.y - 96, `SYZYGY  +${fmt(c.v ?? 0)}`, '#fff3c9', true);
         } else if (c.name === 'multiball') {
           const [x, y] = RAMPS.lunar.cradle;
           for (let i = 0; i < 3; i++) effects.ring(x, y, C.lunar, 50 + i * 30, 0.6 + i * 0.25);

@@ -73,13 +73,14 @@ export class SceneRenderer {
       drawFloorFigure(ctx, c, p.lit.get(c.id), p.restored(c.id), since, time);
     }
     const event = this.advancePhase(session, time);
-    drawOrreryMechanism(ctx, this.phase, sw.pendingRoute(), p.restoredCount(), event, time);
+    drawOrreryMechanism(ctx, this.phase, sw.pendingRoute(), p.restoredCount(), event, time, effects.alignment());
     drawKickback(ctx, session.kickback, m.sinceStruck('kickback'), time);
-    if (session.eclipse > 0) drawEclipseShade(ctx, session.eclipse, time);
+    const still = effects.reduced;
+    if (session.eclipse > 0) drawEclipseShade(ctx, session.eclipse, time, still);
+    else if (session.radiant > 0) drawRadiantSun(ctx, session.radiant, time, still);
 
     // Astral Flow: every insert lit from the one guide the HUD also reads.
     const pending = sw.pendingRoute();
-    const still = effects.reduced;
     for (const [id, ins] of Object.entries(SHOT_INSERTS)) {
       let color = C.solar;
       if (id === 'orrery') color = ROUTE_COLOR[pending];
@@ -140,6 +141,7 @@ export class SceneRenderer {
     drawPlunger(ctx, m.plunger);
 
     ctx.drawImage(this.ramps, 0, 0, TABLE_W, TABLE_H);
+    if (session.eclipse > 0 || session.finale?.phase === 'final') drawRouteGlow(ctx, RAMPS.deep.line, C.deep, time, still);
     drawRouteLights(ctx, RAMPS[pending].line, ROUTE_COLOR[pending], time, still);
     // The primary ramp's own wire chases toward its exit: the path the shot will take.
     if (guide.primary === 'orrery') drawRouteLights(ctx, RAMPS.orrery.line, ROUTE_COLOR[pending], time + 0.23, still);
@@ -156,6 +158,7 @@ export class SceneRenderer {
     });
     drawSwitchTurret(ctx, sw, time);
     if (sw.held) drawHeldBall(ctx, SWITCH.x, SWITCH.y, sw.held.r, ROUTE_COLOR[sw.route], time);
+    drawEventRim(ctx, session, time, still);
     effects.drawBeams(ctx);
     effects.drawOver(ctx);
     effects.drawFloats(ctx);
@@ -219,21 +222,122 @@ function drawKickback(ctx, lit, since, time) {
 }
 
 /** The Eclipse: a shadow disc slides across the engraved sun and the table's light turns rose. */
-function drawEclipseShade(ctx, left, time) {
+/** Eclipse: the Moon crosses the engraved Sun, a rose-gold corona flares round it, and an arc counts down. */
+function drawEclipseShade(ctx, left, time, still) {
   const k = Math.min(1, (25 - left) / 1.5);
-  ctx.save();
-  ctx.fillStyle = `rgba(30,6,24,${0.22 * k})`;
-  ctx.fillRect(0, 0, TABLE_W, TABLE_H);
   const sx = 128;
   const sy = 334;
-  ctx.fillStyle = 'rgba(6,4,14,0.92)';
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const cor = ctx.createRadialGradient(sx, sy, 40, sx, sy, 120);
+  cor.addColorStop(0, withAlpha('#fff3c9', 0.85 * k));
+  cor.addColorStop(0.25, withAlpha('#ff8fb1', 0.45 * k));
+  cor.addColorStop(0.6, withAlpha('#8a4dd8', 0.18 * k));
+  cor.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = cor;
   ctx.beginPath();
-  ctx.arc(sx - 46 + 46 * k, sy, 44, 0, Math.PI * 2);
+  ctx.arc(sx, sy, 120, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = withAlpha('#ff8fb1', 0.6 + 0.3 * Math.sin(time * 4));
-  ctx.lineWidth = 3;
+  // Corona streamers: long and short, turning slowly.
+  const spin = still ? 0 : time * 0.15;
+  for (let i = 0; i < 18; i++) {
+    const a = spin + (i / 18) * Math.PI * 2;
+    const len = 62 + (i % 3) * 18 + (still ? 0 : 6 * Math.sin(time * 2 + i));
+    ctx.strokeStyle = withAlpha(i % 2 ? '#ffd6a0' : '#ff8fb1', 0.35 * k);
+    ctx.lineWidth = i % 3 ? 2 : 3.5;
+    ctx.beginPath();
+    ctx.moveTo(sx + Math.cos(a) * 46, sy + Math.sin(a) * 46);
+    ctx.lineTo(sx + Math.cos(a) * len, sy + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // The Moon's disk slides in from the left, with a bright limb (the diamond ring) on its trailing edge.
+  const mx = sx - 46 + 46 * k;
+  ctx.fillStyle = 'rgba(8,4,16,0.96)';
   ctx.beginPath();
-  ctx.arc(sx, sy, 48, 0, Math.PI * 2);
+  ctx.arc(mx, sy, 44, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = withAlpha('#fff3c9', 0.9);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(mx, sy, 44, Math.PI * 0.75, Math.PI * 1.25);
+  ctx.stroke();
+  glow(ctx, mx - 31, sy - 31, 12, '#ffffff', 0.9 * k);
+  // The countdown: a rose arc that empties as the 25 s run out.
+  ctx.strokeStyle = withAlpha('#ff8fb1', 0.95);
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(sx, sy, 56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left / 25));
+  ctx.stroke();
+  ctx.fillStyle = '#ffe6ef';
+  ctx.font = font(13, '700');
+  ctx.textAlign = 'center';
+  ctx.fillText(`${Math.ceil(left)}`, sx, sy + 76);
+  ctx.restore();
+}
+
+/** Radiant: the engraved Sun wakes, a turning sunburst and warm flares round it. */
+function drawRadiantSun(ctx, left, time, still) {
+  const sx = 128;
+  const sy = 334;
+  const pulse = still ? 1 : 0.8 + 0.2 * Math.sin(time * 5);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  glow(ctx, sx, sy, 110, C.solar, 0.55 * pulse);
+  const spin = still ? 0 : time * 0.6;
+  for (let i = 0; i < 12; i++) {
+    const a = spin + (i / 12) * Math.PI * 2;
+    ctx.fillStyle = withAlpha(i % 2 ? '#ffd65a' : C.ember, 0.45 * pulse);
+    ctx.beginPath();
+    ctx.moveTo(sx + Math.cos(a - 0.09) * 48, sy + Math.sin(a - 0.09) * 48);
+    ctx.lineTo(sx + Math.cos(a) * (88 + (i % 2) * 14), sy + Math.sin(a) * (88 + (i % 2) * 14));
+    ctx.lineTo(sx + Math.cos(a + 0.09) * 48, sy + Math.sin(a + 0.09) * 48);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = withAlpha('#ffd65a', 0.95);
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(sx, sy, 56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left / 20));
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Event lighting: each event washes the table's rim (never its centre, where the balls are) in its
+ * own colours. Eclipse rose and violet, Radiant amber, multiball silver-cyan, the finale gold.
+ */
+function drawEventRim(ctx, session, time, still) {
+  let cols = null;
+  if (session.finale) cols = ['#ffd65a', '#fff3c9'];
+  else if (session.eclipse > 0) cols = ['#cb557a', '#8a4dd8'];
+  else if (session.radiant > 0) cols = [C.solar, C.ember];
+  else if (session.multiball) cols = [C.lunar, '#6fe3ff'];
+  if (!cols) return;
+  const pulse = still ? 0.8 : 0.65 + 0.35 * Math.sin(time * 3);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(TABLE_W / 2, 420, 230, TABLE_W / 2, 420, 520);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.7, withAlpha(cols[0], 0.14 * pulse));
+  g.addColorStop(1, withAlpha(cols[1], 0.42 * pulse));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, TABLE_W, TABLE_H);
+  ctx.restore();
+}
+
+/** The Deep route glows violet over its wire while the Eclipse super jackpot is lit. */
+function drawRouteGlow(ctx, line, color, time, still) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = withAlpha(color, still ? 0.35 : 0.25 + 0.15 * Math.sin(time * 6));
+  ctx.lineWidth = 14;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
   ctx.restore();
 }

@@ -521,7 +521,7 @@ export class GameSession {
     if (chain.syzygy) {
       const sv = this.add(SCORE.syzygy[3], this.radiantFactor());
       this.say('SYZYGY', `Solar · Lunar · Deep aligned  ${fmt(sv)}`, '#fff3c9', true);
-      this.cue('event', { name: 'syzygy' });
+      this.cue('event', { name: 'syzygy', v: sv });
       if (!this.finale) this.light('eclipseGate', 'syzygy');
     } else if (chain.length >= 2) {
       this.say(`SYZYGY ×${chain.length}`, `${route.toUpperCase()} ${fmt(v)} · next: a new route`, routeColor(route));
