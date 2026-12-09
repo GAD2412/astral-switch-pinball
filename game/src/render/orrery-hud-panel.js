@@ -9,7 +9,7 @@ import { panelFrame } from './star-atlas-panel.js';
 
 export const HUD = { x: 962, y: 18, w: 300, h: 764 };
 
-export function drawOrreryHud(ctx, session, time, records) {
+export function drawOrreryHud(ctx, session, time, records, guide) {
   const { x, y, w, h } = HUD;
   const cx = x + w / 2;
   ctx.save();
@@ -18,7 +18,8 @@ export function drawOrreryHud(ctx, session, time, records) {
   drawSwitchDial(ctx, session, cx, y + 316, 74, time);
 
   // Next shot.
-  const goal = session.nextGoal();
+  const goal = guide.goal;
+  const reward = guide.primary ? guide.shots[guide.primary].reward : 0;
   const gy = y + 414;
   ctx.fillStyle = 'rgba(6,8,22,0.88)';
   ctx.strokeStyle = withAlpha(C.brass, 0.7);
@@ -35,7 +36,7 @@ export function drawOrreryHud(ctx, session, time, records) {
   spacedText(ctx, goal.title, cx, gy + 47, 1.5);
   ctx.fillStyle = withAlpha(C.brassHi, 0.9);
   ctx.font = font(13, '400');
-  wrapText(ctx, goal.detail, cx, gy + 72, w - 48, 15);
+  wrapText(ctx, reward ? `${goal.detail} · ${fmt(reward)}` : goal.detail, cx, gy + 72, w - 48, 15);
 
   // Multiplier and the running state, one line each.
   const my = gy + 128;
@@ -67,6 +68,7 @@ export function drawOrreryHud(ctx, session, time, records) {
     spacedText(ctx, label, cx, ty + 2, 2);
     ty += 24;
   };
+  if (guide.combo && guide.combo.count > 0) bar(`COMBO ×${guide.combo.count + 1}`, guide.combo.left, 4.5, '#fff3d6');
   if (session.syzygy.left > 0 && session.syzygy.routes.length > 0) bar('SYZYGY', session.syzygy.left, 15, C.brassHi);
   if (session.radiant > 0) bar('RADIANT ×2', session.radiant, 20, C.solar);
   if (session.eclipse > 0) bar('ECLIPSE', session.eclipse, 25, C.rose);

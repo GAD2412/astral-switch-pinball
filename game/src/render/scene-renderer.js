@@ -5,6 +5,7 @@ import { LAYER_RAMP } from '../physics/physics-world.js';
 import { ROUTES } from '../table/astral-switch.js';
 import { CRADLE_SLOTS } from '../table/table-machine.js';
 import { CONSTELLATIONS } from '../rules/constellations.js';
+import { shotGuide } from '../rules/shot-guidance.js';
 import { KICKBACK, RAMPS, RAMP_HALF_WIDTH, SWITCH, TABLE_H, TABLE_W } from '../table/table-layout.js';
 import { drawFloorFigure } from './celestial-engravings.js';
 import { drawOrreryMechanism } from './orrery-mechanism.js';
@@ -13,7 +14,7 @@ import { drawOrreryHud } from './orrery-hud-panel.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
 import { drawStarAtlas } from './star-atlas-panel.js';
 import {
-  BUMPERS, DROP_TARGETS, PLUNGER, SHOT_INSERTS, STANDUPS, TOP_LANES, drawDropTarget, drawFlipper, drawInsert, drawMoonCradle,
+  BUMPERS, DROP_TARGETS, PLUNGER, SHOT_INSERTS, STANDUPS, TOP_LANES, drawDropTarget, drawFlipper, drawGuideInsert, drawMoonCradle,
   drawPlanetBumper, drawSlingRubbers, drawStandup, drawSwitchTurret, drawTopLane, paintFloor, paintRamps,
 } from './table-artwork.js';
 
@@ -43,12 +44,13 @@ export class SceneRenderer {
 
   draw(ctx, session, effects, time, records) {
     ctx.drawImage(this.backdrop, 0, 0, VIEW_W, VIEW_H);
+    const guide = shotGuide(session);
     drawStarAtlas(ctx, session, time);
-    drawOrreryHud(ctx, session, time, records);
+    drawOrreryHud(ctx, session, time, records, guide);
     ctx.save();
     const s = effects.reduced ? 0 : effects.shake;
     ctx.translate(TABLE_X + (s ? (Math.random() - 0.5) * s : 0), TABLE_Y + (s ? (Math.random() - 0.5) * s : 0));
-    this.drawTable(ctx, session, effects, time);
+    this.drawTable(ctx, session, effects, time, guide);
     ctx.restore();
     if (effects.flash) {
       // A brief rim of light around the table, never a veil over the play.
@@ -61,7 +63,7 @@ export class SceneRenderer {
     }
   }
 
-  drawTable(ctx, session, effects, time) {
+  drawTable(ctx, session, effects, time, guide = shotGuide(session)) {
     const m = session.machine;
     const sw = m.switch;
     ctx.drawImage(this.floor, 0, 0, TABLE_W, TABLE_H);
@@ -75,29 +77,31 @@ export class SceneRenderer {
     drawKickback(ctx, session.kickback, m.sinceStruck('kickback'), time);
     if (session.eclipse > 0) drawEclipseShade(ctx, session.eclipse, time);
 
-    // Lights.
-    const goal = session.over ? { inserts: [] } : session.nextGoal();
+    // Astral Flow: every insert lit from the one guide the HUD also reads.
     const pending = sw.pendingRoute();
+    const still = effects.reduced;
     for (const [id, ins] of Object.entries(SHOT_INSERTS)) {
       let color = C.solar;
       if (id === 'orrery') color = ROUTE_COLOR[pending];
-      if (id === 'center') color = C.parchment;
+      if (id === 'center') color = guide.goal.route ? ROUTE_COLOR[guide.goal.route] : C.parchment;
       if (id === 'compass') color = C.teal;
       if (id === 'telescope') color = session.radiant > 0 ? C.solar : C.teal;
-      const lit = goal.inserts.includes(id) ? 'blink' : session.highlight?.insert === id && session.time - session.highlight.t < 1 ? 'solid' : null;
-      drawInsert(ctx, ins, color, lit, time);
+      drawGuideInsert(ctx, ins, color, guide.shots[id], guide.primary === id, time, still);
     }
     for (const lane of TOP_LANES) drawTopLane(ctx, lane, session.topLanes.has(lane.id), time);
     const idx = ROUTES.indexOf(pending);
     for (const t of STANDUPS) {
       let color = C.teal;
       let lit = false;
+      // ALIGN: each arrow shows the route it turns to; when a goal needs a turn, only the arrow
+      // that turns to it blinks and the other goes dark (with three routes, one hit always reaches it).
+      const want = guide.goal.route && guide.goal.route !== pending ? ROUTES.indexOf(guide.goal.route) : -1;
       if (t.id === 'alignBack') {
         color = ROUTE_COLOR[ROUTES[(idx + 2) % 3]];
-        lit = true;
+        lit = want < 0 || (want === (idx + 2) % 3 ? still || Math.sin(time * 9) > -0.3 : false);
       } else if (t.id === 'alignFwd') {
         color = ROUTE_COLOR[ROUTES[(idx + 1) % 3]];
-        lit = true;
+        lit = want < 0 || (want === (idx + 1) % 3 ? still || Math.sin(time * 9) > -0.3 : false);
       } else {
         const want = session.compassOrder[session.compassStep];
         lit = !session.progress.restored('brokenCompass') && t.id === want && Math.sin(time * 8) > -0.2;
@@ -136,7 +140,10 @@ export class SceneRenderer {
     drawPlunger(ctx, m.plunger);
 
     ctx.drawImage(this.ramps, 0, 0, TABLE_W, TABLE_H);
-    drawRouteLights(ctx, pending, time);
+    drawRouteLights(ctx, RAMPS[pending].line, ROUTE_COLOR[pending], time, still);
+    // The primary ramp's own wire chases toward its exit: the path the shot will take.
+    if (guide.primary === 'orrery') drawRouteLights(ctx, RAMPS.orrery.line, ROUTE_COLOR[pending], time + 0.23, still);
+    if (guide.primary === 'telescope') drawRouteLights(ctx, RAMPS.telescope.line, guide.shots.telescope.state === 'jackpot' ? '#ffd65a' : C.teal, time + 0.23, still);
     drawMoonCradle(ctx, m.cradle, time);
     for (const b of rampBalls) {
       drawRailChaser(ctx, b, sw.route);
@@ -232,9 +239,7 @@ function drawEclipseShade(ctx, left, time) {
 }
 
 /** Chevron lights running along the selected route's wire, so the switch state reads at a glance. */
-function drawRouteLights(ctx, route, time) {
-  const line = RAMPS[route].line;
-  const color = ROUTE_COLOR[route];
+function drawRouteLights(ctx, line, color, time, still = false) {
   let total = 0;
   const segs = [];
   for (let i = 0; i + 1 < line.length; i++) {
@@ -244,7 +249,7 @@ function drawRouteLights(ctx, route, time) {
   }
   const n = Math.floor(total / 28);
   for (let k = 0; k < n; k++) {
-    let d = k * 28 + ((time * 60) % 28);
+    let d = k * 28 + (still ? 14 : (time * 60) % 28);
     let i = 0;
     while (i < segs.length && d > segs[i]) d -= segs[i++];
     if (i >= segs.length) break;

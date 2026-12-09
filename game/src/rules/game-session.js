@@ -770,7 +770,7 @@ export class GameSession {
   nextGoal() {
     if (this.finale) {
       const f = this.finale;
-      if (f.phase === 'align') return { title: 'ALIGN TO DEEP', detail: 'hit the ALIGN targets', inserts: ['center'] };
+      if (f.phase === 'align') return { title: 'ALIGN TO DEEP', detail: 'hit the ALIGN targets', inserts: ['center'], route: 'deep' };
       if (f.phase === 'restore') return { title: 'RESTORE THE SKY', detail: f.shots.map(insertName).join(' · '), inserts: f.shots };
       if (f.phase === 'final') return { title: 'OPEN THE DOME', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] };
       return { title: 'THE SKY IS RESTORED', detail: 'keep the balls alive', inserts: [] };
@@ -781,7 +781,10 @@ export class GameSession {
     const sw = this.machine.switch.pendingRoute();
     if (this.syzygy.routes.length > 0) {
       const missing = ROUTES.filter((r) => !this.syzygy.routes.includes(r));
-      return { title: `SYZYGY ×${this.syzygy.routes.length + 1}`, detail: `Orrery Ramp on ${missing.map((r) => r.toUpperCase()).join(' or ')}`, inserts: ['orrery', 'center'] };
+      const names = missing.map((r) => r.toUpperCase()).join(' or ');
+      // The switch already points at a route the chain holds: turning it comes first.
+      if (!missing.includes(sw)) return { title: `TURN TO ${names}`, detail: `ALIGN targets, then the Orrery Ramp for SYZYGY ×${this.syzygy.routes.length + 1}`, inserts: ['center'], route: missing[0] };
+      return { title: `SYZYGY ×${this.syzygy.routes.length + 1}`, detail: `Orrery Ramp on ${sw.toUpperCase()}`, inserts: ['orrery', 'center'] };
     }
     const c = this.progress.focus();
     if (!c) return { title: 'ALL RESTORED', detail: 'the dome is opening', inserts: [] };
@@ -794,14 +797,14 @@ export class GameSession {
       case 'twinMoons':
         return sw === 'lunar'
           ? { title: 'LOCK A MOON', detail: 'Orrery Ramp on LUNAR', inserts: ['orrery'] }
-          : { title: 'TURN TO LUNAR', detail: 'ALIGN targets, then the Orrery Ramp', inserts: ['center'] };
+          : { title: 'TURN TO LUNAR', detail: 'ALIGN targets, then the Orrery Ramp', inserts: ['center'], route: 'lunar' };
       case 'solarPhoenix':
-        if (!p.has(c.id, 'solar2')) return sw === 'solar' ? { title: 'SOLAR ROUTE', detail: 'Orrery Ramp on SOLAR', inserts: ['orrery'] } : { title: 'TURN TO SOLAR', detail: 'ALIGN targets', inserts: ['center'] };
+        if (!p.has(c.id, 'solar2')) return sw === 'solar' ? { title: 'SOLAR ROUTE', detail: 'Orrery Ramp on SOLAR', inserts: ['orrery'] } : { title: 'TURN TO SOLAR', detail: 'ALIGN targets', inserts: ['center'], route: 'solar' };
         return { title: 'COMET BANK', detail: 'drop all three Comets', inserts: ['comet'] };
       case 'brokenCompass':
         return { title: 'BROKEN COMPASS', detail: `hit ${this.compassOrder[this.compassStep]?.slice(7)} next`, inserts: ['compass'] };
       case 'eclipseGate':
-        if (!p.has(c.id, 'deep2')) return sw === 'deep' ? { title: 'DEEP ROUTE', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] } : { title: 'TURN TO DEEP', detail: 'ALIGN targets', inserts: ['center'] };
+        if (!p.has(c.id, 'deep2')) return sw === 'deep' ? { title: 'DEEP ROUTE', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] } : { title: 'TURN TO DEEP', detail: 'ALIGN targets', inserts: ['center'], route: 'deep' };
         return { title: 'MAKE A SYZYGY', detail: 'three routes in a row', inserts: ['orrery', 'center'] };
       default:
         return { title: c.name, detail: c.hint, inserts: [] };

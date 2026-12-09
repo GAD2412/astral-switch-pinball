@@ -763,23 +763,131 @@ export function drawDropTarget(ctx, t, up, since) {
   ctx.restore();
 }
 
-/** A shot insert: dark when unlit, glowing (and optionally blinking) when lit. */
-export function drawInsert(ctx, ins, color, state, time) {
-  if (!state) return;
-  const blink = state === 'blink' ? (Math.sin(time * 10) > 0 ? 1 : 0.25) : 1;
+/**
+ * An Astral Flow insert: a moulded arrow lens in front of a shot, always visible as dark plastic, lit
+ * by its guide state. Shape and motion carry the meaning as well as colour: a steady star for done,
+ * chasing chevrons for combo and mission, a crescent for a lock, a starburst for a jackpot and a
+ * double counter-turning burst for a super jackpot. `primary` adds the halo and the reward plate.
+ */
+export function drawGuideInsert(ctx, ins, color, g, primary, time, still = false) {
+  const st = g.state;
+  if (st === 'off') return;
+  const hot = st === 'mission' || st === 'lock' || st === 'jackpot' || st === 'super';
+  const col = st === 'jackpot' || st === 'super' ? '#ffd65a' : st === 'lock' ? C.lunar : st === 'combo' ? '#fff3d6' : color;
+  const pulse = still ? 1 : 0.75 + 0.25 * Math.sin(time * 7);
   ctx.save();
   ctx.translate(ins.x, ins.y);
   ctx.rotate(ins.angle + Math.PI / 2);
-  glow(ctx, 0, -6, 34, color, 0.55 * blink);
-  ctx.fillStyle = withAlpha(color, 0.95 * blink);
-  star(ctx, 0, 0, 11, 4, 0.4);
+  // The unlit lens: dark tinted plastic with a brass edge, so every shot mouth reads as a shot.
+  arrowPath(ctx, 1.2);
+  ctx.fillStyle = withAlpha(color, hot ? 0.42 * pulse + 0.2 : st === 'available' || st === 'combo' ? 0.3 : 0.16);
   ctx.fill();
+  ctx.strokeStyle = withAlpha(C.brass, 0.55);
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  if (primary || hot) glow(ctx, 0, -14, primary ? 46 : 34, col, (primary ? 0.75 : 0.5) * pulse);
+  if (st === 'done') {
+    ctx.fillStyle = withAlpha(col, 0.9);
+    star(ctx, 0, -10, 8, 5, 0.45);
+    ctx.fill();
+  }
+  if (st === 'combo' || hot) {
+    // Three chevrons chase toward the shot mouth.
+    for (let k = 0; k < 3; k++) {
+      const phase = still ? 1 : (((time * (hot ? 3.2 : 4.5) - k / 3) % 1) + 1) % 1;
+      const a = still ? 0.9 : 0.25 + 0.75 * (1 - phase);
+      ctx.fillStyle = withAlpha(col, a);
+      chevron(ctx, 0, 8 - k * 15, hot ? 13 : 9);
+    }
+  }
+  if (st === 'lock') {
+    ctx.fillStyle = withAlpha('#eaf6ff', 0.95);
+    ctx.beginPath();
+    ctx.arc(0, 18, 8, 0, Math.PI * 2);
+    ctx.arc(3.5, 15.5, 7, 0, Math.PI * 2, true);
+    ctx.fill('evenodd');
+  }
+  if (st === 'jackpot' || st === 'super') {
+    const spin = still ? 0 : time * 1.6;
+    ctx.save();
+    ctx.translate(0, 18);
+    ctx.rotate(spin);
+    ctx.fillStyle = withAlpha('#ffe9a0', 0.95);
+    star(ctx, 0, 0, st === 'super' ? 13 : 11, 8, 0.42);
+    ctx.fill();
+    if (st === 'super') {
+      ctx.rotate(-2 * spin + 0.2);
+      ctx.fillStyle = withAlpha('#ff8fb1', 0.85);
+      star(ctx, 0, 0, 8, 8, 0.5);
+      ctx.fill();
+      ctx.strokeStyle = withAlpha('#ffe9a0', 0.8);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (st === 'mission' && !g.reward) {
+    ctx.fillStyle = withAlpha(col, 0.95);
+    star(ctx, 0, 18, 6, 4, 0.4);
+    ctx.fill();
+  }
+  if (primary && !still) {
+    const r = 18 + ((time * 26) % 22);
+    ctx.strokeStyle = withAlpha(col, 0.6 * (1 - (r - 18) / 22));
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -8, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (primary && g.reward) drawRewardPlate(ctx, ins, col, g.reward);
+}
+
+function arrowPath(ctx, s) {
   ctx.beginPath();
-  ctx.moveTo(0, -29);
-  ctx.lineTo(7, -19);
-  ctx.lineTo(-7, -19);
+  ctx.moveTo(0, -34 * s);
+  ctx.lineTo(13 * s, -14 * s);
+  ctx.lineTo(8 * s, -14 * s);
+  ctx.lineTo(8 * s, 26 * s);
+  ctx.lineTo(-8 * s, 26 * s);
+  ctx.lineTo(-8 * s, -14 * s);
+  ctx.lineTo(-13 * s, -14 * s);
+  ctx.closePath();
+}
+
+function chevron(ctx, x, y, w) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - w * 0.9);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w * 0.55, y + w * 0.25);
+  ctx.lineTo(x, y - w * 0.35);
+  ctx.lineTo(x - w * 0.55, y + w * 0.25);
+  ctx.lineTo(x - w, y);
   ctx.closePath();
   ctx.fill();
+}
+
+/** The live award of the primary shot, on a small brass plate beside its insert. */
+function drawRewardPlate(ctx, ins, color, reward) {
+  const text = reward >= 1e6 ? `${(reward / 1e6).toFixed(reward % 1e6 ? 1 : 0)}M` : `${Math.round(reward / 1000)}K`;
+  ctx.save();
+  ctx.font = font(11, '700');
+  const w = ctx.measureText(text).width + 12;
+  const x = Math.min(548 - w / 2, Math.max(12 + w / 2, ins.x));
+  const y = ins.y + 36;
+  ctx.fillStyle = 'rgba(12,8,4,0.88)';
+  ctx.strokeStyle = withAlpha(color, 0.9);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - 8, w, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fff3d6';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 0.5);
   ctx.restore();
 }
 
