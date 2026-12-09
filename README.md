@@ -28,6 +28,34 @@ fires, so multiball stays predictable. Each route is a different physical path, 
 all three for a Syzygy award. Repeating a route restarts the chain, so the best play keeps turning
 the switch.
 
+## Astral Flow: the table tells you what to shoot
+
+Every shot mouth carries a moulded arrow insert, and all of them are lit from one place,
+`game/src/rules/shot-guidance.js`, which reads the game state and never writes it. The HUD's
+NEXT SHOT reads the same guide, so the table and the panel cannot disagree. Shape and motion carry
+the meaning, not colour alone:
+
+| Insert | Means |
+|---|---|
+| dim arrow | the shot is open |
+| steady star | that objective is finished |
+| white chevrons chasing | the next shot keeps your combo alive (the combo bar shows the time left) |
+| bright chasing arrow, haloed | the current mission; a brass plate shows what it pays now |
+| crescent | the Orrery Ramp will lock a moon (the switch already points LUNAR) |
+| gold starburst | a jackpot is lit |
+| gold and rose double burst | the super jackpot (Eclipse, or the finale's dome) |
+
+When a goal needs a different route, the ALIGN insert turns the colour of that route and only the
+ALIGN target that turns the switch there blinks. The chosen route's wire chases toward its end, and
+a turn queued while the turret holds a ball shows as a blinking pointer at its next exit.
+
+Hits answer in proportion: a bumper flashes locally (Mars ember, Jupiter banded, Saturn pale gold,
+scaled by impact speed) with a small score, a named shot rings its insert and shows its points, a
+combo climbs in light and pitch, and only jackpots, the super jackpot, a restored constellation and
+the finale reach the whole table. Each event has its own light: Radiant wakes the engraved Sun,
+Eclipse slides the Moon across it under a rose corona with a countdown arc and lights the DEEP
+wire, multiball washes the rim silver-cyan, and a Syzygy swings every arm of the Orrery into line.
+
 ## Five constellations and a finale
 
 Progress is kept across balls on the **Star Atlas** (left). Each constellation plays differently:

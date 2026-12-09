@@ -30,6 +30,14 @@ const WANT = {
   syzygy: (s) => s.callouts.some((c) => c.t > 0.2 && c.t < 0.8 && /SYZYGY/.test(c.text) && c.big) && onRamp(s),
   // Finale: The Last Observatory running.
   finale: (s) => s.finale && s.liveBalls().length >= 3,
+  // V3 spectacle: an Eclipse super jackpot or a Phoenix jackpot in the marquee.
+  superJackpot: (s) => s.callouts.some((c) => c.t > 0.25 && c.t < 1.2 && /SUPER JACKPOT|PHOENIX JACKPOT/.test(c.text)),
+  // V3 Eclipse: the corona fully in, the switch on DEEP with the super jackpot lit, a ball on the floor.
+  eclipseLit: (s) => s.eclipse > 4 && s.eclipse < 21 && s.machine.switch.pendingRoute() === 'deep' && s.machine.world.balls.some((b) => b.active && b.y > 300 && b.y < 640),
+  // V3 finale: its later phases with three or more balls in play.
+  finaleLate: (s) => s.finale && (s.finale.phase === 'restore' || s.finale.phase === 'final') && s.liveBalls().length >= 3,
+  // V3 combo: a combo of three or more just made.
+  combo: (s) => s.combo.count >= 2 && s.callouts.some((c) => c.t > 0.2 && c.t < 0.9 && /COMBO/.test(c.text)) && onRamp(s),
   // Kickback: the Comet Kickback has just returned a ball from the left outlane.
   kickback: (s) => s.machine.sinceStruck('kickback') > 0.05 && s.machine.sinceStruck('kickback') < 0.25,
 };
@@ -46,7 +54,8 @@ export function searchSeed(seed, limit = 2400) {
     s.cues = [];
     if (++i % 24 === 0) for (const [k, f] of Object.entries(WANT)) if (!found[k] && f(s)) found[k] = { t: +s.time.toFixed(4), score: s.score };
   }
-  return { seed, end: Math.round(s.time), score: s.score, restored: s.progress.restoredCount(), found };
+  const t = s.tally;
+  return { seed, end: Math.round(s.time), over: s.over, score: s.score, restored: s.progress.restoredCount(), tally: { restored: t.restored.size, finale: t.finale, jackpots: t.jackpots, supers: t.supers, multiballs: t.multiballs, bestCombo: t.bestCombo }, found };
 }
 
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('find-shots.mjs')) {

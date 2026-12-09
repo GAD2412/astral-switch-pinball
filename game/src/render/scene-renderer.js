@@ -158,6 +158,7 @@ export class SceneRenderer {
       drawHeldBall(ctx, slot.x, slot.y, b.r, C.lunar, time);
     });
     drawSwitchTurret(ctx, sw, time);
+    drawSwitchPending(ctx, sw, time, still);
     if (sw.held) drawHeldBall(ctx, SWITCH.x, SWITCH.y, sw.held.r, ROUTE_COLOR[sw.route], time);
     drawEventRim(ctx, session, time, still);
     effects.drawBeams(ctx);
@@ -233,6 +234,32 @@ function drawGeneralIllumination(ctx) {
   ctx.globalCompositeOperation = 'lighter';
   for (const [x, y, r] of GI_POOLS) glow(ctx, x, y, r, '#ffcf8a', 0.16);
   ctx.restore();
+}
+
+/**
+ * A turn queued while the chamber holds a ball: a blinking pointer at the exit the switch will turn
+ * to once the ball is fired, so the player sees the ALIGN hit was taken.
+ */
+function drawSwitchPending(ctx, sw, time, still) {
+  const next = sw.pendingRoute();
+  if (next === sw.route) return;
+  const a = (SWITCH.exits[next] * Math.PI) / 180;
+  const r = SWITCH.r + 16;
+  const x = SWITCH.x + Math.cos(a) * r;
+  const y = SWITCH.y + Math.sin(a) * r;
+  const on = still || Math.sin(time * 10) > -0.2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.fillStyle = withAlpha(ROUTE_COLOR[next], on ? 1 : 0.35);
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-6, -7);
+  ctx.lineTo(-6, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  if (on) glow(ctx, x, y, 16, ROUTE_COLOR[next], 0.7);
 }
 
 /** Eclipse: the Moon crosses the engraved Sun, a rose-gold corona flares round it, and an arc counts down. */
