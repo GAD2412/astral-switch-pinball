@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html><body style="margin:0;background:#000">
+<canvas id="c" width="1280" height="800"></canvas>
+<pre id="out" style="color:#ccc">running</pre>
+<script type="module">
+// Frame timing in the browser: the real renderer and engine, driven by the attract-mode player,
+// in four situations. Physics time (12 steps of 1/720 s per 60 Hz frame) and render time are
+// measured apart, plus the requestAnimationFrame interval. Serve the repo root and open
+// tools/perf.html; window.__metrics holds the result.
+import { autoplayStep, makeAutoplay } from '../game/src/demo/autoplay-player.js';
+import { PHYSICS } from '../game/src/physics/physics-world.js';
+import { Effects } from '../game/src/render/ball-and-effects.js';
+import { SceneRenderer } from '../game/src/render/scene-renderer.js';
+import { GameSession, makeRng } from '../game/src/rules/game-session.js';
+
+const ctx = document.getElementById('c').getContext('2d');
+const DT = 1 / PHYSICS.hz;
+const q = (xs, p) => +[...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))].toFixed(2);
+const stats = (xs) => ({ median: q(xs, 0.5), p95: q(xs, 0.95), p99: q(xs, 0.99), max: +Math.max(...xs).toFixed(2) });
+
+// Each situation starts a real session in a real state through the session's own methods.
+const SITUATIONS = {
+  ordinary: () => new GameSession({ seed: 21 }),
+  multiball: () => { const s = new GameSession({ seed: 22 }); runFor(s, 4); s.startMultiball(2); return s; },
+  eclipse: () => { const s = new GameSession({ seed: 23, practice: 'eclipse' }); runFor(s, 4); s.startEclipse(); return s; },
+  finale: () => { const s = new GameSession({ seed: 24, practice: 'finale' }); runFor(s, 4); s.startFinale(); return s; },
+};
+let bot;
+function runFor(s, seconds) {
+  bot = makeAutoplay(makeRng(5));
+  for (let i = 0; i < seconds * PHYSICS.hz; i++) autoplayStep(s, bot, DT);
+}
+
+const renderer = new SceneRenderer(1);
+const result = {};
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+for (const [name, make] of Object.entries(SITUATIONS)) {
+  const s = make();
+  s.demo = true;
+  bot = makeAutoplay(makeRng(7));
+  const fx = new Effects();
+  const phys = [], draw = [], gap = [], balls = [], parts = [];
+  let last = await frame();
+  for (let f = 0; f < 480 && !s.over; f++) {
+    const t0 = performance.now();
+    for (let i = 0; i < 12; i++) autoplayStep(s, bot, DT);
+    const t1 = performance.now();
+    // Stress the effects as the game does on events.
+    for (const c of s.cues) if (c.type === 'bumper' || c.type === 'jackpot' || c.type === 'event') { fx.sparks(264, 300, '#ffb547', 30, 300); fx.ring(264, 300, '#fff', 60, 0.5); }
+    s.cues = [];
+    fx.update(1 / 60, s.machine.world.balls);
+    renderer.draw(ctx, s, fx, s.time, null);
+    const t2 = performance.now();
+    phys.push(t1 - t0);
+    draw.push(t2 - t1);
+    const now = await frame();
+    gap.push(now - last);
+    last = now;
+    balls.push(s.liveBalls().length);
+    parts.push(fx.particles.length);
+  }
+  result[name] = { frames: phys.length, maxBalls: Math.max(...balls), maxParticles: Math.max(...parts), physicsMs: stats(phys), renderMs: stats(draw), rafIntervalMs: stats(gap) };
+}
+window.__metrics = result;
+document.getElementById('out').textContent = JSON.stringify(result, null, 1);
+</script>
+</body></html>

@@ -251,6 +251,9 @@ function runScenario(name) {
   return true;
 }
 
+// Read-only handle for the runtime checks in tools/verify-runtime.mjs.
+window.__game = { state: () => state, session: () => session, audio: () => sound.ctx?.state ?? 'none', reducedMotion: () => effects.reduced };
+
 window.addEventListener('error', (e) => {
   window.__shotError = e.message;
 });

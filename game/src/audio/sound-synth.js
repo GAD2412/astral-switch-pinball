@@ -100,8 +100,26 @@ export class SoundSynth {
         break;
       case 'bumper':
         if (!this.ok('bumper', 0.04)) return;
-        this.tone({ mars: 196, jupiter: 146.83, saturn: 246.94 }[cue.id] ?? 196, 0.22, { type: 'square', vol: 0.12, slide: 0.5 });
-        this.noise(0.08, { vol: 0.25, freq: 900, q: 1.5 });
+        // Each planet has its own voice: Mars a hard copper clang, Jupiter a deep gong, Saturn a ringing bell.
+        if (cue.id === 'mars') {
+          this.tone(196, 0.18, { type: 'square', vol: 0.12, slide: 0.45 });
+          this.noise(0.07, { vol: 0.3, freq: 1400, q: 2 });
+        } else if (cue.id === 'jupiter') {
+          this.tone(98, 0.4, { type: 'sine', vol: 0.32, slide: 0.7 });
+          this.tone(146.83, 0.3, { type: 'triangle', vol: 0.1 });
+          this.noise(0.09, { vol: 0.22, freq: 600, q: 1.2 });
+        } else {
+          this.tone(493.88, 0.6, { type: 'sine', vol: 0.14 });
+          this.tone(740, 0.4, { type: 'sine', vol: 0.06, when: 0.01 });
+          this.noise(0.05, { vol: 0.2, freq: 2400, q: 2 });
+        }
+        break;
+      case 'kickback':
+        this.noise(0.12, { vol: 0.4, freq: 300, q: 0.8 });
+        this.tone(82, 0.35, { type: 'square', vol: 0.14, slide: 2.4 });
+        break;
+      case 'kickbackLit':
+        [0, 4].forEach((k, i) => this.tone(this.note(k + 7), 0.3, { type: 'triangle', vol: 0.12, when: i * 0.08 }));
         break;
       case 'sling':
         if (!this.ok('sling', 0.05)) return;
@@ -173,8 +191,7 @@ export class SoundSynth {
         [7, 9, 11, 14].forEach((k, i) => this.tone(this.note(k), 0.8, { type: 'triangle', vol: 0.12, when: 0.3 + i * 0.1 }));
         break;
       case 'event':
-        [0, 4, 7].forEach((k, i) => this.tone(this.note(k + 2), 1.4, { type: 'sawtooth', vol: 0.05, when: i * 0.12, attack: 0.05 }));
-        this.tone(73.4, 1.6, { type: 'sine', vol: 0.35 });
+        this.eventSound(cue.name);
         break;
       case 'launch':
         this.noise(0.18, { vol: 0.3 * (0.4 + cue.strength), freq: 500, q: 0.7 });
@@ -198,6 +215,28 @@ export class SoundSynth {
         break;
       default:
         break;
+    }
+  }
+
+  /** Events each have a motif: the Syzygy's three rising route notes, the multiball's twin bells, the eclipse's falling dark chord. */
+  eventSound(name) {
+    if (name === 'syzygy') {
+      ['solar', 'lunar', 'deep'].forEach((r, i) => this.tone(this.note(ROUTE_NOTE[r] + 2), 1.2, { vol: 0.14, when: i * 0.16 }));
+      this.tone(this.note(14), 1.6, { type: 'triangle', vol: 0.12, when: 0.5 });
+    } else if (name === 'multiball') {
+      for (let i = 0; i < 6; i++) this.tone(this.note(i % 2 ? 13 : 11), 0.5, { vol: 0.14, when: i * 0.12 });
+      this.tone(73.4, 1.6, { type: 'sine', vol: 0.3 });
+    } else if (name === 'eclipse') {
+      [7, 4, 1].forEach((k, i) => this.tone(this.note(k), 1.6, { type: 'sawtooth', vol: 0.05, when: i * 0.18, attack: 0.1 }));
+      this.tone(55, 2, { type: 'sine', vol: 0.35, slide: 0.8 });
+    } else if (name === 'radiant') {
+      [0, 4, 7, 9, 14].forEach((k, i) => this.tone(this.note(k), 0.9, { type: 'triangle', vol: 0.11, when: i * 0.07 }));
+    } else if (name === 'finale' || name === 'finaleWon') {
+      [0, 4, 7, 11, 14].forEach((k) => this.tone(this.note(k), 3, { vol: 0.09, attack: 0.3 }));
+      this.tone(73.4, 3, { type: 'sine', vol: 0.3 });
+    } else {
+      [0, 4, 7].forEach((k, i) => this.tone(this.note(k + 2), 1.4, { type: 'sawtooth', vol: 0.05, when: i * 0.12, attack: 0.05 }));
+      this.tone(73.4, 1.6, { type: 'sine', vol: 0.35 });
     }
   }
 
