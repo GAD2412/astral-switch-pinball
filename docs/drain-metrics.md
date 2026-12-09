@@ -50,3 +50,13 @@ point values to presentation cues). The same 100-seed Chrome cohort at limit 240
 fields, wall time aside. With no physics or rules change there was nothing for a holdout cohort to
 guard against, so none was run for V3. Frame timing is in `docs/perf-v3-chrome.json`: render p99
 3.1 to 3.3 ms against V2's 2.8 to 3.0 ms, physics p99 at most 0.9 ms, rAF interval p99 16.8 ms.
+
+## V3.1 (presentation only)
+
+Same 100-seed Chrome cohort (limit 2400): all 27 metric fields are identical to V3
+(`metrics-v31-chrome-final.json` vs `metrics-v3-chrome-final.json`, wall time aside), as expected:
+V3.1 changes the results screen, art and effect light, not physics, rules or scoring.
+
+Frame timing (`perf-v31-chrome.json`, render p99 ms, V3 → V3.1): ordinary 3.1 → 3.3, multiball 3.3 → 3.3,
+eclipse 3.1 → 3.2, finale 3.2 → 3.5. Physics p99 ≤ 0.8 ms. rAF interval p99 16.8 ms in all four.
+Dossier: 1,389,264 bytes (limit 1,572,864), identical across two `main.ts` runs.
