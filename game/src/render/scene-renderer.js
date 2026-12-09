@@ -72,6 +72,7 @@ export class SceneRenderer {
       const since = p.restoredAt.has(c.id) ? session.time - p.restoredAt.get(c.id) : 99;
       drawFloorFigure(ctx, c, p.lit.get(c.id), p.restored(c.id), since, time);
     }
+    drawGeneralIllumination(ctx);
     const event = this.advancePhase(session, time);
     drawOrreryMechanism(ctx, this.phase, sw.pendingRoute(), p.restoredCount(), event, time, effects.alignment());
     drawKickback(ctx, session.kickback, m.sinceStruck('kickback'), time);
@@ -222,6 +223,18 @@ function drawKickback(ctx, lit, since, time) {
 }
 
 /** The Eclipse: a shadow disc slides across the engraved sun and the table's light turns rose. */
+/**
+ * General illumination: warm lamp pools under the playfield, the way a cabinet's GI lights its art
+ * from below, at the slings, the shot mouths, the top lanes and the bumpers.
+ */
+const GI_POOLS = [[112, 600, 90], [416, 600, 90], [270, 450, 120], [272, 90, 90], [266, 210, 110], [60, 430, 70], [470, 450, 70]];
+function drawGeneralIllumination(ctx) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y, r] of GI_POOLS) glow(ctx, x, y, r, '#ffcf8a', 0.16);
+  ctx.restore();
+}
+
 /** Eclipse: the Moon crosses the engraved Sun, a rose-gold corona flares round it, and an arc counts down. */
 function drawEclipseShade(ctx, left, time, still) {
   const k = Math.min(1, (25 - left) / 1.5);

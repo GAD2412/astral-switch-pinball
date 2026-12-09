@@ -769,6 +769,9 @@ export function drawDropTarget(ctx, t, up, since) {
  * chasing chevrons for combo and mission, a crescent for a lock, a starburst for a jackpot and a
  * double counter-turning burst for a super jackpot. `primary` adds the halo and the reward plate.
  */
+/** Inserts are drawn larger than their anchor spacing suggests: big enough to read in a thumbnail. */
+const INSERT_SCALE = 1.4;
+
 export function drawGuideInsert(ctx, ins, color, g, primary, time, still = false) {
   const st = g.state;
   if (st === 'off') return;
@@ -778,9 +781,10 @@ export function drawGuideInsert(ctx, ins, color, g, primary, time, still = false
   ctx.save();
   ctx.translate(ins.x, ins.y);
   ctx.rotate(ins.angle + Math.PI / 2);
+  ctx.scale(INSERT_SCALE, INSERT_SCALE);
   // The unlit lens: dark tinted plastic with a brass edge, so every shot mouth reads as a shot.
   arrowPath(ctx, 1.2);
-  ctx.fillStyle = withAlpha(color, hot ? 0.42 * pulse + 0.2 : st === 'available' || st === 'combo' ? 0.3 : 0.16);
+  ctx.fillStyle = withAlpha(color, hot ? 0.55 * pulse + 0.3 : st === 'available' || st === 'combo' ? 0.38 : 0.2);
   ctx.fill();
   ctx.strokeStyle = withAlpha(C.brass, 0.55);
   ctx.lineWidth = 1.2;
