@@ -9,21 +9,34 @@ import { PHYSICS, LAYER_RAMP } from '../game/src/physics/physics-world.js';
 import { GameSession, makeRng } from '../game/src/rules/game-session.js';
 
 const shown = (c) => c.big && c.t > 0.35 && c.t < 1.6;
+const onRamp = (s) => s.machine.world.balls.some((b) => b.active && b.layer === LAYER_RAMP);
 const WANT = {
-  cover: (s) => s.progress.restoredCount() >= 2 && s.machine.world.balls.some((b) => b.active && b.layer === LAYER_RAMP && b.y < 300) && s.callouts.some((c) => shown(c) && /SYZYGY|JACKPOT|RESTORED/.test(c.text)),
-  strategy: (s) => !s.multiball && s.machine.cradle.length >= 1 && s.syzygy.routes.length >= 1 && s.machine.world.balls.some((b) => b.active && b.layer === LAYER_RAMP) && s.callouts.some((c) => c.t > 0.3 && c.t < 1.8),
+  // Hero: ordinary single-ball play, a ball up on a ramp, the turret has just fired, an event in the marquee.
+  cover: (s) => !s.multiball && s.progress.restoredCount() >= 1 && onRamp(s) && s.machine.switch.sinceFire < 0.4 && s.callouts.some(shown),
+  // Strategy: a moon held in the cradle, a Syzygy chain running, a ball travelling a route.
+  strategy: (s) => !s.multiball && s.machine.cradle.length >= 1 && s.syzygy.left > 0 && s.syzygy.routes.length >= 1 && onRamp(s) && s.callouts.some((c) => c.t > 0.3 && c.t < 1.8),
+  // Spectacle: three balls spread over the table during Twin Moon Multiball, a jackpot or event in the marquee.
   spectacle: (s) => {
-    const balls = s.machine.world.balls.filter((b) => b.active && b.layer !== LAYER_RAMP && b.y > 180);
+    const balls = s.machine.world.balls.filter((b) => b.active && b.y > 120);
     if (!s.multiball || s.finale || balls.length < 3) return false;
     const ys = balls.map((b) => b.y);
-    return Math.max(...ys) - Math.min(...ys) > 220 && s.callouts.some(shown);
+    return Math.max(...ys) - Math.min(...ys) > 220 && s.callouts.some((c) => shown(c) && /JACKPOT|MULTIBALL/.test(c.text));
   },
+  // Progression: three or more constellations restored, the restoration in the marquee.
   progress: (s) => s.progress.restoredCount() >= 3 && s.callouts.some((c) => shown(c) && c.text.endsWith('RESTORED')),
+  // Eclipse: the Eclipse Gate event running, its first seconds, with the banner in the marquee.
+  eclipse: (s) => s.eclipse > 0 && s.eclipse < 23.5 && s.callouts.some(shown),
+  // Syzygy: all three routes aligned, the event just started.
+  syzygy: (s) => s.callouts.some((c) => c.t > 0.2 && c.t < 0.8 && /SYZYGY/.test(c.text) && c.big) && onRamp(s),
+  // Finale: The Last Observatory running.
+  finale: (s) => s.finale && s.liveBalls().length >= 3,
+  // Kickback: the Comet Kickback has just returned a ball from the left outlane.
+  kickback: (s) => s.machine.sinceStruck('kickback') > 0.05 && s.machine.sinceStruck('kickback') < 0.25,
 };
 
 const dt = 1 / PHYSICS.hz;
 
-export function searchSeed(seed, limit = 900) {
+export function searchSeed(seed, limit = 2400) {
   const s = new GameSession({ seed });
   const bot = makeAutoplay(makeRng(seed * 99));
   const found = {};

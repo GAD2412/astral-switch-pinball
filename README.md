@@ -17,14 +17,14 @@ ramp drops into its cup, and the turret fires it into one of three wire routes:
 | Route | Where it goes | What it is for |
 |---|---|---|
 | **SOLAR** (amber) | down the left wire to the left inlane | a safe feed back to your flipper; charges the Solar Phoenix |
-| **LUNAR** (silver-blue) | across the top to the **Moon Cradle** | locks a ball; the third Lunar shot starts Twin Moon Multiball |
+| **LUNAR** (silver-blue) | across the top to the **Moon Cradle** | locks a ball; the second lock starts three-ball Twin Moon Multiball |
 | **DEEP** (violet) | a high loop over the dome, dropping to the right | the big value, and the Eclipse Gate, but the ball comes back fast |
 
 You turn the switch with the two **ALIGN** targets between the ramps (◀ back, ▶ forward). The
 turret never moves under a ball: a step asked for while it holds one is queued and applied after it
 fires, so multiball stays predictable. Each route is a different physical path, tested.
 
-**Syzygy**: complete different routes one after another (within 12 s of play) for ×2, then ×3, and
+**Syzygy**: complete different routes one after another (within 15 s of play) for ×2, then ×3, and
 all three for a Syzygy award. Repeating a route restarts the chain, so the best play keeps turning
 the switch.
 
@@ -39,6 +39,14 @@ Progress is kept across balls on the **Star Atlas** (left). Each constellation p
 4. **The Broken Compass**: hit the compass targets in the order the table lights them. Every correct
    hit turns the switch, so your routes change under you.
 5. **The Eclipse Gate**: two DEEP routes and a Syzygy start the **Eclipse**; loop DEEP for the super jackpot.
+
+A restored constellation changes the rest of the game through mechanisms already on the table:
+the Navigator gives a 12 s ball save on every ball, the Twin Moons double jackpots, the Solar
+Phoenix relights the kickback on every ball, the Broken Compass lets each compass target pick a
+route, and the Eclipse Gate doubles DEEP route value. The Atlas names each gift once it is earned.
+
+**Comet Kickback**: clearing the Comet drop bank lights a kickback in the left outlane. It fires once,
+throws the ball back into play, and needs the bank cleared again.
 
 Restore all five and **The Last Observatory** opens: a four-ball finale in three phases (align the
 switch to DEEP, restore three lit shots, then the Orrery Ramp on DEEP).

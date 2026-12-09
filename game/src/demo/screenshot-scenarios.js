@@ -7,8 +7,12 @@
 // reports moments that show each part of the game.
 
 export const SCENARIOS = {
-  cover: { seed: 15, until: 253.0333 },
-  strategy: { seed: 15, until: 19.4333 },
-  spectacle: { seed: 15, until: 237.3333 },
-  progress: { seed: 141, until: 168.1 },
+  // Syzygy: three routes aligned in multiball, light runs from each route through the turret.
+  cover: { seed: 98, until: 146.4333 },
+  // A moon held in the cradle, a Syzygy chain running, a ball on the Telescope Ramp.
+  strategy: { seed: 36, until: 141.6667 },
+  // Twin Moon Multiball: a jackpot collected at the cradle with three constellations restored.
+  spectacle: { seed: 12, until: 282 },
+  // Late game: four constellations restored and the Eclipse crossing the engraved sun.
+  progress: { seed: 98, until: 316.5333 },
 };

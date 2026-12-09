@@ -7,5 +7,6 @@ const [a, b] = (new URLSearchParams(location.search).get('seeds') ?? '1-30').spl
 const lines = [];
 for (let seed = a; seed <= b; seed++) lines.push(JSON.stringify(searchSeed(seed)));
 document.getElementById('out').textContent = lines.join('\n');
+window.__shots = lines.join('\n');
 </script>
 </body></html>

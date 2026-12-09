@@ -1,0 +1,42 @@
+# Drain and flow metrics, V1 against V2
+
+Both columns come from the same 100 seeded games (seeds 1–100), played by the built-in attract-mode
+player in the same headless Chrome, with the same 2400 s cap per game. Run: serve the repository root
+and open `tools/drain-metrics.html?seeds=1-100&limit=2400` (V1: the same two tool files beside the
+`v1-r1` game). Raw results: `metrics-v1-chrome-final.json`, `metrics-v2-chrome-final.json`.
+
+The player is a bot: it flips by a timing rule and does not aim. These numbers describe the table's
+physics and rules under one fixed way of playing. They are not a measure of fun, and no person
+has play-tested V2.
+
+| Metric | V1 (`v1-r1`) | V2 |
+|---|---:|---:|
+| Ball life p25 (s) | 12.7 | 15.7 |
+| Ball life median (s) | 23.8 | 57.1 |
+| Ball life p75 (s) | 49.5 | 130.9 |
+| Game median (s) | 132 | 323.2 |
+| Play time, all games (min) | 234.4 | 584.7 |
+| Outlane drains (count) | 283 | 314 |
+| Centre drains (count) | 21 | 69 |
+| Saved drains (ball save) | 29 | 79 |
+| Kickbacks fired | 0 | 145 |
+| Kickbacks that still drained within 3 s | 0 | 4 |
+| Outlane share of drains | 0.931 | 0.82 |
+| Outlane drains per ball | 0.94 | 1.05 |
+| Centre drains per ball | 0.07 | 0.23 |
+| Outlane drains per minute | 1.207 | 0.537 |
+| All drains per minute | 1.297 | 0.655 |
+| Major shots per ball | 8.08 | 22.9 |
+| Flipper contacts per ball | 30.4 | 89.8 |
+| First progress, median (s) | 5.1 | 7 |
+| Games reaching a lock | 35 | 56 |
+| Games reaching multiball | 2 | 34 |
+| Time to multiball, median (s) | 236.7 | 175.2 |
+| Constellations restored, mean | 0.94 | 2.22 |
+| Score median | 1439910 | 5464500 |
+
+Per ball, V2 drains slightly more often through the outlanes (1.05 against 0.94), because a
+ball lives more than twice as long and the kickback and ball save return balls that then drain
+again later. Per minute of play the outlane drain rate falls from 1.21 to 0.54. The centre drain
+share rose (7% to 18%) after the outlane mouths were narrowed and the sling corners deadened: the
+ball now leaves more often between the flippers, where nudging and flipper skill matter.

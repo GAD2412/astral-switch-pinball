@@ -3,9 +3,12 @@
 <script type="module">
 // Serve the repository root and open tools/drain-metrics.html?seeds=1-100 in Chrome.
 import { runCohort } from './drain-metrics.mjs';
-const [a, b] = (new URLSearchParams(location.search).get('seeds') ?? '1-100').split('-').map(Number);
+const q = new URLSearchParams(location.search);
+const [a, b] = (q.get('seeds') ?? '1-100').split('-').map(Number);
+const limit = Number(q.get('limit') ?? 2400);
 const t0 = performance.now();
-const r = runCohort(a, b);
+const r = runCohort(a, b, limit);
+r.limit = limit;
 r.wallSeconds = +((performance.now() - t0) / 1000).toFixed(1);
 window.__metrics = r;
 document.getElementById('out').textContent = JSON.stringify(r, null, 1);

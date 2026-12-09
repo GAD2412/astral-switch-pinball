@@ -79,6 +79,9 @@ export function summarize(rows) {
     kickbackFails: sum('kickbackFails'),
     outlaneShare: +(sum('outlane') / Math.max(1, drains)).toFixed(3),
     outlanePerBall: +(sum('outlane') / balls).toFixed(2),
+    playMinutes: +(sum('time') / 60).toFixed(1),
+    outlanePerMinute: +(sum('outlane') / (sum('time') / 60)).toFixed(3),
+    drainsPerMinute: +(drains / (sum('time') / 60)).toFixed(3),
     centerPerBall: +(sum('center') / balls).toFixed(2),
     lifeP25: q(lives, 0.25),
     lifeMedian: q(lives, 0.5),
@@ -96,9 +99,9 @@ export function summarize(rows) {
   };
 }
 
-export function runCohort(a, b) {
+export function runCohort(a, b, limit = 2400) {
   const rows = [];
-  for (let seed = a; seed <= b; seed++) rows.push(playSeed(seed));
+  for (let seed = a; seed <= b; seed++) rows.push(playSeed(seed, limit));
   return summarize(rows);
 }
 
