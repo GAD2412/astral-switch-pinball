@@ -1,6 +1,6 @@
 // Takes the submission screenshots from the running game: launches headless Chrome, opens each
 // ?shot= scenario from shots.json, waits until the page says the frame is ready, captures it at
-// 1280×800 and converts it to a JPEG under 256 KiB (macOS `sips`). Nothing is edited afterwards.
+// 1280×800 and converts it to a JPEG of at most 240 KiB (macOS `sips`). Nothing is edited afterwards.
 //   node tools/take-screenshots.mjs [baseUrl]      (serve game/ first: node serve.ts)
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -67,10 +67,12 @@ for (const shot of shots) {
   const pngPath = join(tmpdir(), `${shot.name}.png`);
   writeFileSync(pngPath, Buffer.from(png.result.data, 'base64'));
   const jpg = join(outDir, shot.name);
-  for (const q of [88, 82, 76, 70, 64]) {
+  // 240 KiB, under the 256 KiB rule, leaves the dossier room for the source outline.
+  for (const q of [88, 82, 76, 70, 64, 58, 52]) {
     execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(q), pngPath, '--out', jpg], { stdio: 'ignore' });
-    if (statSync(jpg).size <= 256 * 1024) break;
+    if (statSync(jpg).size <= 240 * 1024) break;
   }
+  if (statSync(jpg).size > 256 * 1024) throw new Error(`${shot.name} is over 256 KiB at the lowest quality`);
   console.log(`${shot.name}  ${Math.round(statSync(jpg).size / 1024)} KiB`);
 }
 ws.close();

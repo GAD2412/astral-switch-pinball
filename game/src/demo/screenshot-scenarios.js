@@ -7,12 +7,13 @@
 // reports moments that show each part of the game.
 
 export const SCENARIOS = {
-  // Syzygy: three routes aligned in multiball, light runs from each route through the turret.
+  // Syzygy in Twin Moon Multiball: the Orrery swings into line, both jackpot arrows lit in gold.
   cover: { seed: 98, until: 146.4333 },
-  // A moon held in the cradle, a Syzygy chain running, a ball on the Telescope Ramp.
+  // A route decision: a moon locked, the Syzygy chain at ×2, the switch on a route the chain holds,
+  // so the ALIGN insert lights in SOLAR and only the ALIGN target that turns there stays lit.
   strategy: { seed: 36, until: 141.6667 },
-  // Twin Moon Multiball: a jackpot collected at the cradle with three constellations restored.
-  spectacle: { seed: 12, until: 282 },
-  // Late game: four constellations restored and the Eclipse crossing the engraved sun.
-  progress: { seed: 98, until: 316.5333 },
+  // Eclipse: the Moon across the engraved Sun under its corona, DEEP lit, the 2M super jackpot insert.
+  spectacle: { seed: 12, until: 296.5 },
+  // The end of the same game: the finale won, all five constellations restored, the results card.
+  progress: { seed: 12, until: 2400 },
 };

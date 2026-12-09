@@ -46,7 +46,7 @@ the meaning, not colour alone:
 | gold and rose double burst | the super jackpot (Eclipse, or the finale's dome) |
 
 When a goal needs a different route, the ALIGN insert turns the colour of that route and only the
-ALIGN target that turns the switch there blinks. The chosen route's wire chases toward its end, and
+ALIGN target that turns the switch there stays lit under a pulsing halo while the other goes dark. The chosen route's wire chases toward its end, and
 a turn queued while the turret holds a ball shows as a blinking pointer at its next exit.
 
 Hits answer in proportion: a bumper flashes locally (Mars ember, Jupiter banded, Saturn pale gold,

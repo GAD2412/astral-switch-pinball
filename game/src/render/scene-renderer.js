@@ -96,14 +96,17 @@ export class SceneRenderer {
       let color = C.teal;
       let lit = false;
       // ALIGN: each arrow shows the route it turns to; when a goal needs a turn, only the arrow
-      // that turns to it blinks and the other goes dark (with three routes, one hit always reaches it).
+      // that turns to it stays lit under a pulsing halo and the other goes dark (with three routes,
+      // one hit always reaches it).
       const want = guide.goal.route && guide.goal.route !== pending ? ROUTES.indexOf(guide.goal.route) : -1;
       if (t.id === 'alignBack') {
         color = ROUTE_COLOR[ROUTES[(idx + 2) % 3]];
-        lit = want < 0 || (want === (idx + 2) % 3 ? still || Math.sin(time * 9) > -0.3 : false);
+        lit = want < 0 || want === (idx + 2) % 3;
+        if (want === (idx + 2) % 3) glow(ctx, t.x, t.y, still ? 22 : 18 + 8 * Math.sin(time * 9), color, 0.9);
       } else if (t.id === 'alignFwd') {
         color = ROUTE_COLOR[ROUTES[(idx + 1) % 3]];
-        lit = want < 0 || (want === (idx + 1) % 3 ? still || Math.sin(time * 9) > -0.3 : false);
+        lit = want < 0 || want === (idx + 1) % 3;
+        if (want === (idx + 1) % 3) glow(ctx, t.x, t.y, still ? 22 : 18 + 8 * Math.sin(time * 9), color, 0.9);
       } else {
         const want = session.compassOrder[session.compassStep];
         lit = !session.progress.restored('brokenCompass') && t.id === want && Math.sin(time * 8) > -0.2;

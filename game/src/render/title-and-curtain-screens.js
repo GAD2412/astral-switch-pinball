@@ -137,8 +137,8 @@ export function drawGameOver(ctx, session, records, time, isRecord) {
     ctx.font = font(11, '700');
     spacedText(ctx, c.name.replace(/^THE /, ''), cx, cy + 34, 1);
     ctx.fillStyle = on ? withAlpha(c.color, 0.95) : withAlpha(C.parchment, 0.3);
-    ctx.font = font(10, '600');
-    spacedText(ctx, on ? `✦ ${c.gift}` : 'not restored', cx, cy + 50, 0.5);
+    ctx.font = font(9, '600');
+    spacedText(ctx, on ? c.gift : 'not restored', cx, cy + 50, 0.2);
   });
 
   // This game's log.
@@ -167,7 +167,7 @@ export function drawGameOver(ctx, session, records, time, isRecord) {
   spacedText(ctx, 'THE OBSERVATORY ATLAS', rx + 140, y0 + 278, 3);
   ctx.fillStyle = withAlpha(C.parchment, 0.75);
   ctx.font = font(12, '400');
-  spacedText(ctx, `${a.games} games · best combo ×${a.bestCombo} · ${a.jackpots} jackpots · ${a.finales} finales won`, rx + 140, y0 + 302, 0.3);
+  spacedText(ctx, session.demo ? 'kept on this machine from your own games' : `${a.games} games · best combo ×${a.bestCombo} · ${a.jackpots} jackpots · ${a.finales} finales won`, rx + 140, y0 + 302, 0.3);
   CONSTELLATIONS.forEach((c, i) => {
     const n = a.restored[c.id] ?? 0;
     const bx = rx + 20 + i * 56;
