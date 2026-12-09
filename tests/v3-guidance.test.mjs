@@ -68,3 +68,42 @@ test('an empty Comet bank is off, or done once it has lit the kickback', () => {
   s.kickback = true;
   assert.equal(shotGuide(s).shots.comet.state, 'done');
 });
+
+test('the game tally matches what the game did, and the Atlas adds it up', async () => {
+  const { RecordsStore } = await import('../game/src/rules/records-store.js');
+  const s = play(27, 2400, null);
+  const t = s.tally;
+  assert.ok(s.over);
+  assert.ok(t.shots > 0 && t.bestCombo >= 1);
+  assert.ok(t.restored.size <= 5 && t.finale >= 0 && t.finale <= 5);
+  if (t.multiballs === 0) assert.equal(t.jackpots, 0);
+  const mem = new Map();
+  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const r = new RecordsStore(storage);
+  r.addToAtlas(t);
+  r.addToAtlas(t);
+  const again = new RecordsStore(storage);
+  assert.equal(again.atlas.games, 2);
+  assert.equal(again.atlas.bestCombo, t.bestCombo);
+  assert.equal(again.atlas.jackpots, 2 * (t.jackpots + t.supers));
+  for (const id of t.restored) assert.equal(again.atlas.restored[id], 2);
+});
+
+test('effects stay bounded and big popups survive a flood of small ones; reduced motion never shakes', async () => {
+  const { Effects } = await import('../game/src/render/ball-and-effects.js');
+  const e = new Effects();
+  for (let i = 0; i < 500; i++) {
+    e.sparks(100, 100, '#fff', 40, 300);
+    e.ring(100, 100, '#fff');
+  }
+  assert.ok(e.particles.length <= 360 && e.rings.length <= 40);
+  e.float(0, 0, 'JACKPOT', '#fff', true);
+  for (let i = 0; i < 30; i++) e.float(0, 0, '+750', '#fff');
+  assert.ok(e.floats.some((f) => f.text === 'JACKPOT'));
+  assert.ok(e.floats.length <= 7);
+  const r = new Effects({ reducedMotion: true });
+  r.bang(9);
+  assert.equal(r.shake, 0);
+  r.sparks(0, 0, '#fff', 40);
+  assert.ok(r.particles.length <= 10);
+});
