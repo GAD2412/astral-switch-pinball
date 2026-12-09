@@ -307,8 +307,8 @@ export class GameSession {
     if (e.kind === 'bumper') {
       this.bumperHits += 1;
       const pays = this.bumperHits <= 40;
-      this.add(pays ? SCORE.bumper : 10, this.radiantFactor());
-      this.cue('bumper', { id: e.id, speed: e.speed });
+      const v = this.add(pays ? SCORE.bumper : 10, this.radiantFactor());
+      this.cue('bumper', { id: e.id, speed: e.speed, v });
       return;
     }
     if (e.kind === 'sling') {
@@ -486,7 +486,7 @@ export class GameSession {
       this.light('solarPhoenix', 'phoenix');
       this.radiant = 0;
       this.say('PHOENIX JACKPOT', fmt(v), '#ffb547', true);
-      this.cue('jackpot');
+      this.cue('jackpot', { where: 'telescope', v, tier: 'phoenix' });
     } else if (this.multiball) this.jackpot('telescope');
   }
 
@@ -497,9 +497,9 @@ export class GameSession {
     const mult = cappedMultiplier(this.radiantFactor(), this.repeatFactor(insert));
     const v = this.add(base, mult);
     this.highlight = { insert, t: this.time };
-    this.cue('shot', { kind, insert });
+    const cv = level > 0 ? this.add(SCORE.combo * level) : 0;
+    this.cue('shot', { kind, insert, v: v + cv, level });
     if (level > 0) {
-      this.add(SCORE.combo * level);
       this.say(`COMBO ×${level + 1}`, SHOT_LABEL[kind], '#ffe1a0');
     } else if (kind !== 'orrery') this.say(SHOT_LABEL[kind], fmt(v), '#e9dcc0');
     if (!this.finale) this.light('navigator', kind);
@@ -517,7 +517,7 @@ export class GameSession {
     const mult = cappedMultiplier(this.syzygy.multiplierFor(route), this.radiantFactor(), deepSky);
     const v = this.add(SCORE.route[route], mult);
     const chain = this.syzygy.add(route);
-    this.cue('route', { route });
+    this.cue('route', { route, v });
     if (chain.syzygy) {
       const sv = this.add(SCORE.syzygy[3], this.radiantFactor());
       this.say('SYZYGY', `Solar · Lunar · Deep aligned  ${fmt(sv)}`, '#fff3c9', true);
@@ -544,7 +544,7 @@ export class GameSession {
         this.eclipse = 0;
         this.light('eclipseGate', 'super');
         this.say('ECLIPSE SUPER JACKPOT', fmt(sv), '#ff8fb1', true);
-        this.cue('jackpot');
+        this.cue('jackpot', { where: 'deep', v: sv, tier: 'super' });
       } else if (!p.has('eclipseGate', 'deep1')) this.light('eclipseGate', 'deep1');
       else if (!p.has('eclipseGate', 'deep2')) this.light('eclipseGate', 'deep2');
       else if (p.has('eclipseGate', 'eclipse') && !p.has('eclipseGate', 'super')) this.eclipsePending = true;
@@ -634,7 +634,7 @@ export class GameSession {
     if (!p.has('twinMoons', 'jackpot1')) this.light('twinMoons', 'jackpot1');
     else if (!p.has('twinMoons', 'jackpot2')) this.light('twinMoons', 'jackpot2');
     this.say('JACKPOT', fmt(v), '#e2f3ff', true);
-    this.cue('jackpot', { where });
+    this.cue('jackpot', { where, v });
   }
 
   light(id, node) {

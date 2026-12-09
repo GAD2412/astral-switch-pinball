@@ -36,7 +36,11 @@ export class Effects {
 
   /** A short score or word rising from where it was earned. */
   float(x, y, text, color, big = false) {
-    if (this.floats.length > 6) this.floats.shift();
+    // Small popups never push out a big one: drop the oldest small float first.
+    if (this.floats.length > 6) {
+      const i = this.floats.findIndex((f) => !f.big);
+      this.floats.splice(i < 0 ? 0 : i, 1);
+    }
     this.floats.push({ x, y, text, color, big, age: 0, life: big ? 1.4 : 1 });
   }
 

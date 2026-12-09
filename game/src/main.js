@@ -11,11 +11,13 @@ import { Effects } from './render/ball-and-effects.js';
 import { C } from './render/palette.js';
 import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
-import { GameSession, makeRng } from './rules/game-session.js';
+import { GameSession, fmt, makeRng } from './rules/game-session.js';
 import { RecordsStore } from './rules/records-store.js';
 import { BUMPERS, KICKBACK, ORRERY_INSERT, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
 
 const ROUTE_C = { solar: C.solar, lunar: C.lunar, deep: C.deep };
+/** Bumper identities: Mars a hot ember spark, Jupiter a broad banded double ring, Saturn pale gold. */
+const PLANET_HIT = { mars: { spark: C.ember, ring: '#ff9a6a' }, jupiter: { spark: '#e8b27a', ring: C.solar }, saturn: { spark: '#f3e2a8', ring: '#e9d6a0' } };
 /** Where each route sets the ball down, for local light. */
 const ROUTE_END = { solar: RAMPS.solar.exit, lunar: RAMPS.lunar.cradle, deep: RAMPS.deep.exit };
 /** Where each jackpot is collected. */
@@ -78,16 +80,30 @@ function present(cues, withSound = true) {
       case 'bumper': {
         const b = BUMPERS.find((x) => x.id === c.id);
         if (b) {
-          effects.sparks(b.x, b.y, b.planet === 'mars' ? C.ember : C.solar, 10, 260);
-          effects.ring(b.x, b.y, C.solar, 46, 0.35);
+          // Level 1 of the hierarchy: local only, scaled by the real impact speed, one identity per planet.
+          const k = Math.min(1, (c.speed ?? 400) / 900);
+          const look = PLANET_HIT[b.planet];
+          effects.sparks(b.x, b.y, look.spark, Math.round(4 + 8 * k), 160 + 200 * k);
+          effects.ring(b.x, b.y, look.ring, b.r + 14 + 18 * k, 0.3);
+          if (b.planet === 'jupiter') effects.ring(b.x, b.y, look.spark, b.r + 6, 0.22);
+          if (c.v >= 750) effects.float(b.x, b.y - b.r - 10, `+${fmt(c.v)}`, look.ring);
         }
         break;
       }
       case 'shot': {
         const ins = SHOT_INSERTS[c.insert];
         if (ins) {
-          effects.ring(ins.x, ins.y, C.brassHi, 34, 0.5);
-          effects.float(ins.x, ins.y - 34, c.insert === 'leftOrbit' || c.insert === 'rightOrbit' ? 'ORBIT' : c.insert.toUpperCase(), C.parchment);
+          // Level 2 (a named shot) and 3 (a combo): stronger with every link of the combo.
+          const lv = c.level ?? 0;
+          for (let i = 0; i <= Math.min(3, lv); i++) effects.ring(ins.x, ins.y, lv ? '#fff3d6' : C.brassHi, 34 + i * 16, 0.5 + i * 0.12);
+          if (lv) effects.sparks(ins.x, ins.y, '#fff3d6', 8 + lv * 6, 260);
+          const exit = c.insert === 'telescope' ? RAMPS.telescope.exit : null;
+          if (exit) {
+            effects.ring(exit[0], exit[1], C.teal, 44, 0.5);
+            effects.beam([RAMPS.telescope.apex, exit], C.teal, 0.6);
+          }
+          const name = c.insert === 'leftOrbit' || c.insert === 'rightOrbit' ? 'ORBIT' : c.insert.toUpperCase();
+          effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2);
         }
         break;
       }
@@ -97,6 +113,7 @@ function present(cues, withSound = true) {
         effects.ring(x, y, col, 54, 0.6);
         effects.sparks(x, y, col, c.route === 'deep' ? 16 : 10, 240);
         effects.beam([[SWITCH.x, SWITCH.y], [x, y]], col, 0.8);
+        if (c.v) effects.float(x, y - 26, `${c.route.toUpperCase()} +${fmt(c.v)}`, col);
         break;
       }
       case 'kickback':
@@ -113,16 +130,21 @@ function present(cues, withSound = true) {
         break;
       case 'lock':
         effects.ring(RAMPS.lunar.cradle[0], RAMPS.lunar.cradle[1], C.lunar, 70, 0.8);
-        effects.screenFlash(C.lunar, 0.5);
+        effects.float(RAMPS.lunar.cradle[0] - 40, RAMPS.lunar.cradle[1] + 40, `MOON LOCK ${c.n}`, C.lunar, true);
+        effects.screenFlash(C.lunar, 0.3);
         break;
       case 'jackpot': {
-        const [x, y] = JACKPOT_AT[c.where] ?? [ORRERY_INSERT.x, ORRERY_INSERT.y];
-        effects.ring(x, y, '#ffffff', 90, 0.7);
-        effects.ring(x, y, C.lunar, 60, 0.9);
-        effects.sparks(x, y, '#e2f3ff', 30, 380);
-        effects.float(x, y - 20, 'JACKPOT', '#ffffff', true);
-        effects.screenFlash('#ffffff', 0.35);
-        effects.bang(6);
+        // Levels 5 and 6: the jackpot in gold, the super jackpot in layered gold and eclipse rose.
+        const [x, y] = c.where === 'deep' ? RAMPS.deep.exit : JACKPOT_AT[c.where] ?? [ORRERY_INSERT.x, ORRERY_INSERT.y];
+        const sup = c.tier === 'super';
+        const gold = '#ffd65a';
+        effects.ring(x, y, '#ffffff', sup ? 140 : 90, sup ? 1.1 : 0.7);
+        effects.ring(x, y, gold, sup ? 100 : 60, 0.9);
+        if (sup) for (let i = 0; i < 3; i++) effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, i % 2 ? '#ff8fb1' : gold, 90 + i * 45, 1 + i * 0.3);
+        effects.sparks(x, y, gold, sup ? 60 : 30, sup ? 460 : 380);
+        effects.float(x, y - 20, `${sup ? 'SUPER JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT'}  ${fmt(c.v ?? 0)}`, sup ? '#ffe9a0' : '#ffffff', true);
+        effects.screenFlash(sup ? '#ff8fb1' : gold, sup ? 0.9 : 0.35);
+        effects.bang(sup ? 9 : 6);
         break;
       }
       case 'constellation':

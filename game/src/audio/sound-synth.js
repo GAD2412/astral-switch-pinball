@@ -5,6 +5,8 @@
 const SCALE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33];
 const ROUTE_NOTE = { solar: 9, lunar: 11, deep: 7 };
 
+export const MAX_VOICES = 32;
+
 export class SoundSynth {
   constructor() {
     this.ctx = null;
@@ -51,9 +53,18 @@ export class SoundSynth {
     return true;
   }
 
+  /** A hard voice cap: a pile-up of events never stacks more than MAX_VOICES sounds at once. */
+  voice(node) {
+    if ((this.live ?? 0) >= MAX_VOICES) return false;
+    this.live = (this.live ?? 0) + 1;
+    node.onended = () => (this.live -= 1);
+    return true;
+  }
+
   tone(freq, dur, { type = 'sine', vol = 0.3, attack = 0.004, when = 0, slide = 0, dest = this.master } = {}) {
     const t = this.ctx.currentTime + when;
     const o = this.ctx.createOscillator();
+    if (!this.voice(o)) return;
     const g = this.ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
@@ -69,6 +80,7 @@ export class SoundSynth {
   noise(dur, { vol = 0.2, freq = 1200, q = 1, when = 0, type = 'bandpass' } = {}) {
     const t = this.ctx.currentTime + when;
     const s = this.ctx.createBufferSource();
+    if (!this.voice(s)) return;
     s.buffer = this.noiseBuffer;
     const f = this.ctx.createBiquadFilter();
     f.type = type;
@@ -168,10 +180,12 @@ export class SoundSynth {
         [0, 2, 4].forEach((k, i) => this.tone(this.note(n + k - 4), 0.6, { vol: 0.12, when: i * 0.07 }));
         break;
       }
-      case 'shot':
-        this.tone(this.note(7), 0.3, { type: 'triangle', vol: 0.12 });
-        this.tone(this.note(11), 0.3, { type: 'triangle', vol: 0.1, when: 0.06 });
+      case 'shot': {
+        // A combo climbs the scale: each link starts two steps higher and adds a note.
+        const lv = Math.min(4, cue.level ?? 0);
+        for (let i = 0; i <= 1 + lv; i++) this.tone(this.note(7 + lv * 2 + i * 2), 0.3, { type: 'triangle', vol: 0.12 - i * 0.012, when: i * 0.06 });
         break;
+      }
       case 'lock':
         this.tone(110, 1.2, { type: 'sine', vol: 0.3 });
         this.tone(this.note(11), 1, { type: 'sine', vol: 0.12, when: 0.1 });
@@ -185,6 +199,10 @@ export class SoundSynth {
         break;
       case 'jackpot':
         [0, 2, 4, 7, 9, 11, 14].forEach((k, i) => this.tone(this.note(k), 0.5, { type: 'triangle', vol: 0.14, when: i * 0.06 }));
+        if (cue.tier === 'super') {
+          this.tone(55, 1.6, { type: 'sawtooth', vol: 0.12, attack: 0.02 });
+          [14, 11, 14, 16].forEach((k, i) => this.tone(this.note(k), 0.9, { vol: 0.12, when: 0.5 + i * 0.12 }));
+        }
         break;
       case 'constellation':
         [0, 4, 7, 11].forEach((k) => this.tone(this.note(k), 2.2, { vol: 0.1, attack: 0.08 }));
