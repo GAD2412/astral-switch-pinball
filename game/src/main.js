@@ -13,7 +13,13 @@ import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
 import { GameSession, makeRng } from './rules/game-session.js';
 import { RecordsStore } from './rules/records-store.js';
-import { BUMPERS, RAMPS, SWITCH } from './table/table-layout.js';
+import { BUMPERS, KICKBACK, ORRERY_INSERT, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
+
+const ROUTE_C = { solar: C.solar, lunar: C.lunar, deep: C.deep };
+/** Where each route sets the ball down, for local light. */
+const ROUTE_END = { solar: RAMPS.solar.exit, lunar: RAMPS.lunar.cradle, deep: RAMPS.deep.exit };
+/** Where each jackpot is collected. */
+const JACKPOT_AT = { orrery: [SWITCH.x, SWITCH.y], telescope: RAMPS.telescope.apex, cradle: RAMPS.lunar.cradle };
 
 const DT = 1 / PHYSICS.hz;
 const MAX_STEPS = Math.round(PHYSICS.hz * 0.05);
@@ -33,7 +39,7 @@ function fitCanvas() {
 }
 const dpr = fitCanvas();
 const renderer = new SceneRenderer(dpr);
-const effects = new Effects();
+const effects = new Effects({ reducedMotion: params.get('motion') === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) });
 const sound = new SoundSynth();
 const records = new RecordsStore();
 const keys = new KeyboardControls(window);
@@ -77,6 +83,30 @@ function present(cues, withSound = true) {
         }
         break;
       }
+      case 'shot': {
+        const ins = SHOT_INSERTS[c.insert];
+        if (ins) {
+          effects.ring(ins.x, ins.y, C.brassHi, 34, 0.5);
+          effects.float(ins.x, ins.y - 34, c.insert === 'leftOrbit' || c.insert === 'rightOrbit' ? 'ORBIT' : c.insert.toUpperCase(), C.parchment);
+        }
+        break;
+      }
+      case 'route': {
+        const [x, y] = ROUTE_END[c.route];
+        const col = ROUTE_C[c.route];
+        effects.ring(x, y, col, 54, 0.6);
+        effects.sparks(x, y, col, c.route === 'deep' ? 16 : 10, 240);
+        effects.beam([[SWITCH.x, SWITCH.y], [x, y]], col, 0.8);
+        break;
+      }
+      case 'kickback':
+        effects.sparks(KICKBACK.x, KICKBACK.y, C.solar, 18, 320);
+        effects.ring(KICKBACK.x, KICKBACK.y - 40, C.solar, 50, 0.5);
+        effects.float(KICKBACK.x + 30, KICKBACK.y - 90, 'KICKBACK', C.solar, true);
+        break;
+      case 'kickbackLit':
+        effects.ring(KICKBACK.x, KICKBACK.y - 64, C.solar, 40, 0.8);
+        break;
       case 'switchFire':
         effects.sparks(SWITCH.x, SWITCH.y, { solar: C.solar, lunar: C.lunar, deep: C.deep }[c.route], 18, 300);
         effects.ring(SWITCH.x, SWITCH.y, C.brassHi, 60, 0.5);
@@ -85,10 +115,16 @@ function present(cues, withSound = true) {
         effects.ring(RAMPS.lunar.cradle[0], RAMPS.lunar.cradle[1], C.lunar, 70, 0.8);
         effects.screenFlash(C.lunar, 0.5);
         break;
-      case 'jackpot':
-        effects.screenFlash('#ffffff', 0.4);
+      case 'jackpot': {
+        const [x, y] = JACKPOT_AT[c.where] ?? [ORRERY_INSERT.x, ORRERY_INSERT.y];
+        effects.ring(x, y, '#ffffff', 90, 0.7);
+        effects.ring(x, y, C.lunar, 60, 0.9);
+        effects.sparks(x, y, '#e2f3ff', 30, 380);
+        effects.float(x, y - 20, 'JACKPOT', '#ffffff', true);
+        effects.screenFlash('#ffffff', 0.35);
         effects.bang(6);
         break;
+      }
       case 'constellation':
         effects.screenFlash(C.solar, 0.8);
         effects.bang(5);
@@ -96,6 +132,22 @@ function present(cues, withSound = true) {
       case 'event':
         effects.screenFlash(c.name === 'eclipse' ? C.rose : c.name === 'multiball' ? C.lunar : C.solar, 0.7);
         effects.bang(4);
+        if (c.name === 'syzygy') {
+          // The three routes align: light runs from each route's end through the turret to the orrery.
+          for (const r of ['solar', 'lunar', 'deep']) effects.beam([ROUTE_END[r], [SWITCH.x, SWITCH.y], [ORRERY_INSERT.x, ORRERY_INSERT.y]], ROUTE_C[r], 1.6);
+          effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 110, 1.2);
+        } else if (c.name === 'multiball') {
+          const [x, y] = RAMPS.lunar.cradle;
+          for (let i = 0; i < 3; i++) effects.ring(x, y, C.lunar, 50 + i * 30, 0.6 + i * 0.25);
+          effects.sparks(x, y, C.lunar, 36, 360);
+        } else if (c.name === 'radiant') {
+          effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, C.solar, 120, 1);
+          effects.sparks(ORRERY_INSERT.x, ORRERY_INSERT.y, C.solar, 30, 300);
+        } else if (c.name === 'eclipse') {
+          effects.ring(128, 334, C.rose, 90, 1.2);
+        } else if (c.name === 'finale' || c.name === 'finaleWon') {
+          for (let i = 0; i < 4; i++) effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 80 + i * 50, 0.8 + i * 0.3);
+        }
         break;
       case 'drain':
         if (c.last) effects.bang(3);

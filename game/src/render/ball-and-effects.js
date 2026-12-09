@@ -1,18 +1,27 @@
 // The chrome ball and the short-lived light that answers every hit: sparks, rings, trails.
 
 import { LAYER_RAMP } from '../physics/physics-world.js';
-import { C, glow, withAlpha } from './palette.js';
+import { C, font, glow, spacedText, withAlpha } from './palette.js';
+
+/** Hard caps: effects stay bounded however many events pile up. */
+const MAX_PARTICLES = 360;
+const MAX_RINGS = 40;
 
 export class Effects {
-  constructor() {
+  constructor({ reducedMotion = false } = {}) {
+    this.reduced = reducedMotion;
     this.particles = [];
     this.rings = [];
+    this.floats = [];
+    this.beams = [];
     this.trails = new Map();
     this.shake = 0;
     this.flash = null;
   }
 
   sparks(x, y, color, n = 12, speed = 220) {
+    if (this.reduced) n = Math.ceil(n / 4);
+    n = Math.min(n, MAX_PARTICLES - this.particles.length);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = speed * (0.4 + Math.random() * 0.8);
@@ -21,15 +30,29 @@ export class Effects {
   }
 
   ring(x, y, color, radius = 40, life = 0.45) {
+    if (this.rings.length >= MAX_RINGS) this.rings.shift();
     this.rings.push({ x, y, color, radius, life, age: 0 });
   }
 
+  /** A short score or word rising from where it was earned. */
+  float(x, y, text, color, big = false) {
+    if (this.floats.length > 6) this.floats.shift();
+    this.floats.push({ x, y, text, color, big, age: 0, life: big ? 1.4 : 1 });
+  }
+
+  /** Lines of light between points (the Syzygy alignment, a jackpot's route). */
+  beam(points, color, life = 1.2) {
+    if (this.beams.length > 8) this.beams.shift();
+    this.beams.push({ points, color, life, age: 0 });
+  }
+
   bang(amount) {
+    if (this.reduced) return;
     this.shake = Math.max(this.shake, amount);
   }
 
   screenFlash(color, life = 0.5) {
-    this.flash = { color, life, age: 0 };
+    this.flash = { color, life: this.reduced ? life / 2 : life, age: 0 };
   }
 
   update(dt, balls) {
@@ -43,6 +66,10 @@ export class Effects {
     this.particles = this.particles.filter((p) => p.age < p.life);
     for (const r of this.rings) r.age += dt;
     this.rings = this.rings.filter((r) => r.age < r.life);
+    for (const f of this.floats) f.age += dt;
+    this.floats = this.floats.filter((f) => f.age < f.life);
+    for (const b of this.beams) b.age += dt;
+    this.beams = this.beams.filter((b) => b.age < b.life);
     this.shake = Math.max(0, this.shake - dt * 30);
     if (this.flash) {
       this.flash.age += dt;
@@ -71,6 +98,48 @@ export class Effects {
     }
   }
 
+  drawBeams(ctx) {
+    for (const b of this.beams) {
+      const k = b.age / b.life;
+      const grow = Math.min(1, b.age / 0.35);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = withAlpha(b.color, (1 - k) * 0.85);
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      const pts = b.points;
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1];
+        const [bx, by] = pts[i];
+        ctx.lineTo(ax + (bx - ax) * grow, ay + (by - ay) * grow);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawFloats(ctx) {
+    for (const f of this.floats) {
+      const k = f.age / f.life;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - k) * 2);
+      ctx.fillStyle = f.color;
+      ctx.strokeStyle = 'rgba(6,4,16,0.85)';
+      ctx.lineWidth = 3;
+      ctx.font = font(f.big ? 16 : 12, '700');
+      const y = f.y - k * 26;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
+      ctx.textAlign = 'center';
+      ctx.strokeText(f.text, f.x, y);
+      ctx.fillText(f.text, f.x, y);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.restore();
+    }
+  }
+
   drawOver(ctx) {
     for (const p of this.particles) {
       const k = 1 - p.age / p.life;
@@ -85,8 +154,8 @@ export class Effects {
     const t = this.trails.get(ball.id);
     if (!t || t.length < 3) return;
     const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed < 700) return;
-    const a = Math.min(0.22, (speed - 700) / 5000);
+    if (speed < 500 || this.reduced) return;
+    const a = Math.min(0.3, (speed - 500) / 4000);
     for (let i = 0; i < t.length - 1; i++) {
       const k = i / t.length;
       ctx.fillStyle = withAlpha('#cfe3ff', a * k);
@@ -100,7 +169,7 @@ export class Effects {
 /** A chrome ball: dark environment band, sky reflection, a hard specular highlight and a shadow. */
 export function drawBall(ctx, b, tint = null) {
   const raised = b.layer === LAYER_RAMP;
-  const r = b.r * (raised ? 1.06 : 1);
+  const r = b.r;
   const sh = raised ? 9 : 4;
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
   ctx.beginPath();
@@ -114,6 +183,12 @@ export function drawBall(ctx, b, tint = null) {
   ctx.beginPath();
   ctx.arc(b.x, b.y, r * 2, 0, Math.PI * 2);
   ctx.fill();
+  // A thin dark rim at the true radius keeps the chrome readable over bright inserts.
+  ctx.strokeStyle = 'rgba(8,8,16,0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, r + 0.5, 0, Math.PI * 2);
+  ctx.stroke();
   const g = ctx.createRadialGradient(b.x - r * 0.35, b.y - r * 0.45, r * 0.1, b.x, b.y, r);
   g.addColorStop(0, '#ffffff');
   g.addColorStop(0.3, '#f2f5fb');

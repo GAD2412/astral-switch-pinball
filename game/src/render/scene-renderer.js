@@ -4,14 +4,17 @@
 import { LAYER_RAMP } from '../physics/physics-world.js';
 import { ROUTES } from '../table/astral-switch.js';
 import { CRADLE_SLOTS } from '../table/table-machine.js';
-import { RAMPS, SWITCH, TABLE_H, TABLE_W } from '../table/table-layout.js';
+import { CONSTELLATIONS } from '../rules/constellations.js';
+import { KICKBACK, RAMPS, RAMP_HALF_WIDTH, SWITCH, TABLE_H, TABLE_W } from '../table/table-layout.js';
+import { drawFloorFigure } from './celestial-engravings.js';
+import { drawOrreryMechanism } from './orrery-mechanism.js';
 import { drawBall, drawHeldBall } from './ball-and-effects.js';
 import { drawOrreryHud } from './orrery-hud-panel.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
 import { drawStarAtlas } from './star-atlas-panel.js';
 import {
   BUMPERS, DROP_TARGETS, PLUNGER, SHOT_INSERTS, STANDUPS, TOP_LANES, drawDropTarget, drawFlipper, drawInsert, drawMoonCradle,
-  drawOrreryPlanets, drawPlanetBumper, drawStandup, drawSwitchTurret, drawTopLane, paintFloor, paintRamps,
+  drawPlanetBumper, drawSlingRubbers, drawStandup, drawSwitchTurret, drawTopLane, paintFloor, paintRamps,
 } from './table-artwork.js';
 
 export const VIEW_W = 1280;
@@ -25,6 +28,17 @@ export class SceneRenderer {
     this.floor = paintFloor(scale);
     this.ramps = paintRamps(scale);
     this.backdrop = paintBackdrop(scale);
+    this.phase = null;
+    this.lastTime = 0;
+  }
+
+  /** The orrery's turn: it creeps during play and spins up while an event runs. */
+  advancePhase(session, time) {
+    const event = session.multiball || session.radiant > 0 || session.eclipse > 0 || session.finale ? 1 : 0;
+    if (this.phase === null) this.phase = session.time * 0.45;
+    else this.phase += Math.max(0, Math.min(0.1, time - this.lastTime)) * (event ? 1.8 : 0.45);
+    this.lastTime = time;
+    return event;
   }
 
   draw(ctx, session, effects, time, records) {
@@ -32,7 +46,7 @@ export class SceneRenderer {
     drawStarAtlas(ctx, session, time);
     drawOrreryHud(ctx, session, time, records);
     ctx.save();
-    const s = effects.shake;
+    const s = effects.reduced ? 0 : effects.shake;
     ctx.translate(TABLE_X + (s ? (Math.random() - 0.5) * s : 0), TABLE_Y + (s ? (Math.random() - 0.5) * s : 0));
     this.drawTable(ctx, session, effects, time);
     ctx.restore();
@@ -45,16 +59,21 @@ export class SceneRenderer {
       ctx.fillStyle = g;
       ctx.fillRect(TABLE_X, TABLE_Y, TABLE_W, TABLE_H);
     }
-    ctx.save();
-    ctx.translate(TABLE_X, TABLE_Y);
-    drawCallouts(ctx, session.callouts);
-    ctx.restore();
   }
 
   drawTable(ctx, session, effects, time) {
     const m = session.machine;
     const sw = m.switch;
     ctx.drawImage(this.floor, 0, 0, TABLE_W, TABLE_H);
+    const p = session.progress;
+    for (const c of CONSTELLATIONS) {
+      const since = p.restoredAt.has(c.id) ? session.time - p.restoredAt.get(c.id) : 99;
+      drawFloorFigure(ctx, c, p.lit.get(c.id), p.restored(c.id), since, time);
+    }
+    const event = this.advancePhase(session, time);
+    drawOrreryMechanism(ctx, this.phase, sw.pendingRoute(), p.restoredCount(), event, time);
+    drawKickback(ctx, session.kickback, m.sinceStruck('kickback'), time);
+    if (session.eclipse > 0) drawEclipseShade(ctx, session.eclipse, time);
 
     // Lights.
     const goal = session.over ? { inserts: [] } : session.nextGoal();
@@ -92,14 +111,17 @@ export class SceneRenderer {
         ctx.textBaseline = 'alphabetic';
       }
     }
-    // ALIGN plate between the two arrows.
-    ctx.fillStyle = withAlpha(C.parchment, 0.75);
+    // ALIGN plate between the two arrows: names the route each one turns the switch to.
+    ctx.fillStyle = 'rgba(10,8,24,0.8)';
+    ctx.beginPath();
+    ctx.roundRect(240, 410, 58, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = withAlpha(C.parchment, 0.85);
     ctx.font = font(8, '700');
-    spacedText(ctx, '◀ ALIGN ▶', 269, 420, 1);
+    spacedText(ctx, 'ALIGN', 269, 420.5, 1.5);
     DROP_TARGETS.forEach((t, i) => drawDropTarget(ctx, t, m.drops[i].enabled, m.sinceStruck(t.id)));
 
-    const eventSpeed = session.multiball || session.radiant > 0 || session.eclipse > 0 ? 2.6 : 0.6;
-    drawOrreryPlanets(ctx, time, eventSpeed, [C.parchment, C.ember, C.lunar, C.deep]);
+    drawSlingRubbers(ctx, (id) => m.sinceStruck(id));
     effects.drawUnder(ctx);
     for (const b of BUMPERS) drawPlanetBumper(ctx, b, m.sinceStruck(b.id), time);
 
@@ -117,6 +139,7 @@ export class SceneRenderer {
     drawRouteLights(ctx, pending, time);
     drawMoonCradle(ctx, m.cradle, time);
     for (const b of rampBalls) {
+      drawRailChaser(ctx, b, sw.route);
       effects.drawTrail(ctx, b);
       drawBall(ctx, b);
     }
@@ -126,13 +149,86 @@ export class SceneRenderer {
     });
     drawSwitchTurret(ctx, sw, time);
     if (sw.held) drawHeldBall(ctx, SWITCH.x, SWITCH.y, sw.held.r, ROUTE_COLOR[sw.route], time);
+    effects.drawBeams(ctx);
     effects.drawOver(ctx);
+    effects.drawFloats(ctx);
     if (session.tilted) {
       ctx.fillStyle = withAlpha('#ff6b6b', 0.7 + 0.3 * Math.sin(time * 8));
       ctx.font = font(44, '700');
       spacedText(ctx, 'TILT', 264, 560, 12);
     }
   }
+}
+
+/** Lamps on both rails beside a ramp ball: a chaser that travels with the real ball. */
+function drawRailChaser(ctx, b, route) {
+  const v = Math.hypot(b.vx, b.vy);
+  if (v < 40) return;
+  const nx = -b.vy / v;
+  const ny = b.vx / v;
+  const col = ROUTE_COLOR[route] ?? C.brassHi;
+  for (const k of [1, -1]) {
+    const x = b.x + nx * RAMP_HALF_WIDTH * k;
+    const y = b.y + ny * RAMP_HALF_WIDTH * k;
+    glow(ctx, x, y, 14, col, 0.8);
+    glow(ctx, x - (b.vx / v) * 16, y - (b.vy / v) * 16, 10, col, 0.4);
+  }
+}
+
+/** The Comet Kickback: an insert up the left outlane and the brass arm at its foot. */
+function drawKickback(ctx, lit, since, time) {
+  const { x, y } = KICKBACK;
+  ctx.save();
+  const on = lit ? 0.75 + 0.25 * Math.sin(time * 6) : 0;
+  if (lit) glow(ctx, x, y - 64, 26, C.solar, on);
+  ctx.fillStyle = lit ? withAlpha(C.solar, on) : 'rgba(40,24,10,0.85)';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 86);
+  ctx.lineTo(x + 7, y - 70);
+  ctx.lineTo(x + 7, y - 44);
+  ctx.lineTo(x - 7, y - 44);
+  ctx.lineTo(x - 7, y - 70);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = withAlpha(C.brass, 0.8);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(x, y - 57);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = lit ? '#2a1404' : withAlpha(C.brassHi, 0.55);
+  ctx.font = font(6.5, '700');
+  ctx.textBaseline = 'middle';
+  spacedText(ctx, 'KICK', 0, 0, 0.8);
+  ctx.restore();
+  const strike = since < 0.15 ? 1 - since / 0.15 : 0;
+  const ay = y + 26 - strike * 18;
+  ctx.fillStyle = brassArm(ctx, ay);
+  ctx.beginPath();
+  ctx.roundRect(x - 9, ay, 18, 7, 2);
+  ctx.fill();
+  if (strike > 0) glow(ctx, x, ay, 30, C.solar, strike);
+  ctx.restore();
+}
+
+/** The Eclipse: a shadow disc slides across the engraved sun and the table's light turns rose. */
+function drawEclipseShade(ctx, left, time) {
+  const k = Math.min(1, (25 - left) / 1.5);
+  ctx.save();
+  ctx.fillStyle = `rgba(30,6,24,${0.22 * k})`;
+  ctx.fillRect(0, 0, TABLE_W, TABLE_H);
+  const sx = 128;
+  const sy = 334;
+  ctx.fillStyle = 'rgba(6,4,14,0.92)';
+  ctx.beginPath();
+  ctx.arc(sx - 46 + 46 * k, sy, 44, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = withAlpha('#ff8fb1', 0.6 + 0.3 * Math.sin(time * 4));
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 48, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Chevron lights running along the selected route's wire, so the switch state reads at a glance. */
@@ -173,6 +269,7 @@ function drawRouteLights(ctx, route, time) {
   }
 }
 
+/** The plunger: a chrome rod on a coil spring that compresses as it is pulled, and a force gauge. */
 function drawPlunger(ctx, p) {
   const pull = p.pull;
   const x = PLUNGER.x;
@@ -183,50 +280,41 @@ function drawPlunger(ctx, p) {
   g.addColorStop(0.5, '#f1f3f8');
   g.addColorStop(1, '#6a6f7c');
   ctx.fillStyle = g;
-  ctx.fillRect(x - 7, top, 14, TABLE_H - top);
-  ctx.fillStyle = C.brass;
-  ctx.fillRect(x - 10, top, 20, 5);
+  ctx.fillRect(x - 3, top, 6, TABLE_H - top);
+  ctx.fillStyle = brassArm(ctx, top);
+  ctx.beginPath();
+  ctx.roundRect(x - 10, top, 20, 6, 2);
+  ctx.fill();
+  // Spring: coils between the tip and the housing, closer together the harder it is pulled.
+  const s0 = top + 7;
+  const s1 = TABLE_H - 4;
+  const coils = 7;
+  ctx.strokeStyle = '#d9dde6';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i <= coils * 2; i++) {
+    const yy = s0 + ((s1 - s0) * i) / (coils * 2);
+    ctx.lineTo(x + (i % 2 ? 7 : -7), yy);
+  }
+  ctx.stroke();
+  // Force gauge beside the lane.
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(x - 15, TABLE_H - 130, 4, 122);
   if (pull > 0) {
-    ctx.fillStyle = withAlpha(C.solar, 0.9);
-    ctx.fillRect(x - 13, TABLE_H - 8 - pull * 120, 4, pull * 120);
+    const gg = ctx.createLinearGradient(0, TABLE_H - 8, 0, TABLE_H - 128);
+    gg.addColorStop(0, C.solar);
+    gg.addColorStop(1, '#ff5a3c');
+    ctx.fillStyle = gg;
+    ctx.fillRect(x - 15, TABLE_H - 8 - pull * 120, 4, pull * 120);
   }
   ctx.restore();
 }
 
-function drawCallouts(ctx, callouts) {
-  if (!callouts.length) return;
-  const c = callouts[callouts.length - 1];
-  const life = c.big ? 3.2 : 2.4;
-  const appear = Math.min(1, c.t / 0.12);
-  const fade = Math.min(1, (life - c.t) / 0.4);
-  const a = Math.max(0, Math.min(appear, fade));
-  const y = 330;
-  ctx.save();
-  ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(6,6,18,0.72)';
-  ctx.beginPath();
-  ctx.roundRect(34, y - (c.big ? 46 : 34), 460, c.big ? 78 : 58, 12);
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(c.color, 0.8);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = c.color;
-  ctx.shadowColor = c.color;
-  ctx.shadowBlur = 16;
-  const size = c.big ? 32 : 24;
-  ctx.font = font(size, '700');
-  let scale = 1;
-  const width = ctx.measureText(c.text).width + c.text.length * 3;
-  if (width > 430) scale = 430 / width;
-  ctx.font = font(Math.floor(size * scale), '700');
-  spacedText(ctx, c.text, 264, y + (c.big ? 0 : -2), 3);
-  ctx.shadowBlur = 0;
-  if (c.sub) {
-    ctx.fillStyle = withAlpha(C.parchment, 0.9);
-    ctx.font = font(13, '400');
-    spacedText(ctx, c.sub, 264, y + (c.big ? 22 : 16), 0.8);
-  }
-  ctx.restore();
+function brassArm(ctx, y) {
+  const g = ctx.createLinearGradient(0, y, 0, y + 7);
+  g.addColorStop(0, C.brassHi);
+  g.addColorStop(1, C.brassLo);
+  return g;
 }
 
 function paintBackdrop(scale) {

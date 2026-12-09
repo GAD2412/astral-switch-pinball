@@ -14,6 +14,12 @@ export const FLIPPER_SPECS = [
   { id: 'flipperR', pivotX: mx(173), pivotY: 692, length: 80, baseRadius: 11, tipRadius: 6, restAngle: 0.58, upAngle: -0.68, dir: -1 },
 ];
 
+/** Slingshots: a, b, c are the triangle's corners; a–c is the rubber face. */
+export const SLINGS = [
+  { id: 'slingL', a: [88, 540], b: [88, 612], c: [150, 644] },
+  { id: 'slingR', a: [mx(88), 540], b: [mx(88), 612], c: [mx(150), 644] },
+];
+
 /** The Comet Kickback: an arm at the foot of the left outlane, lit by clearing the Comet bank. */
 export const KICKBACK = { x: 24, y: 700, sensorY: 690, aim: [0.3, -1], speed: 1500 };
 
@@ -191,11 +197,7 @@ export function buildTableShapes() {
 
   // Slingshots: the middle of the hypotenuse is the kicking rubber; its two ends are dead rubber
   // around the corner posts, so a ball clipping a corner is not fired sideways into an outlane.
-  const slings = [
-    { id: 'slingL', a: [88, 540], b: [88, 612], c: [150, 644] },
-    { id: 'slingR', a: [mx(88), 540], b: [mx(88), 612], c: [mx(150), 644] },
-  ];
-  for (const s of slings) {
+  for (const s of SLINGS) {
     const along = (t) => [s.a[0] + (s.c[0] - s.a[0]) * t, s.a[1] + (s.c[1] - s.a[1]) * t];
     const [p, q] = [along(0.18), along(0.85)];
     wall(walls, s.a[0], s.a[1], p[0], p[1], { r: 4, e: 0.4, art: 'slingRubber' });

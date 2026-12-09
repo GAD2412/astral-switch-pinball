@@ -5,9 +5,10 @@
 
 import { CRADLE_SLOTS } from '../table/table-machine.js';
 import {
-  BUMPERS, DROP_TARGETS, FLIPPER_SPECS, ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, STANDUPS, SWITCH,
+  BUMPERS, DROP_TARGETS, FLIPPER_SPECS, KICKBACK, ORRERY_INSERT, PLUNGER, RAMPS, SIDE_BLOCK, SLINGS, RAMP_HALF_WIDTH, SHOT_INSERTS, STANDUPS, SWITCH,
   TABLE_H, TABLE_W, TOP_LANES, buildTableShapes, channelRails, domePoints, onRing,
 } from '../table/table-layout.js';
+import { paintApron, paintMoon, paintOrreryBase, paintSky, paintStarChart, paintSun } from './celestial-engravings.js';
 import { C, ROUTE_COLOR, artRng, brassGradient, font, glow, makeCanvas, smoothPath, spacedText, star, strokePath, withAlpha } from './palette.js';
 
 const RAMP_TINT = { orrery: C.brass, telescope: C.teal, solar: C.solar, lunar: C.lunar, deep: C.deep };
@@ -39,61 +40,15 @@ export function paintFloor(scale = 1) {
   ctx.save();
   playfieldClip(ctx);
   ctx.clip();
-  const sky = ctx.createRadialGradient(270, 300, 40, 270, 380, 620);
-  sky.addColorStop(0, '#1d2a66');
-  sky.addColorStop(0.45, '#111a44');
-  sky.addColorStop(1, '#05081a');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, TABLE_W, TABLE_H);
-  // Nebulae.
-  for (const [x, y, r, col] of [[140, 330, 210, '#5b3aa8'], [420, 250, 190, '#1f6a8a'], [290, 620, 220, '#7a3e6a'], [90, 640, 150, '#24507a']]) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, withAlpha(col, 0.32));
-    g.addColorStop(1, withAlpha(col, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  // Star field.
-  for (let i = 0; i < 520; i++) {
-    const x = rng() * TABLE_W;
-    const y = rng() * TABLE_H;
-    const big = rng() < 0.06;
-    ctx.fillStyle = withAlpha(big ? '#fff6dc' : '#cfd8ff', 0.25 + rng() * 0.6);
-    ctx.beginPath();
-    ctx.arc(x, y, big ? 1.4 : 0.6 + rng() * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Celestial sphere: meridians and parallels engraved in gold.
-  ctx.strokeStyle = withAlpha(C.brass, 0.16);
-  ctx.lineWidth = 1;
-  for (let i = 1; i < 7; i++) {
-    ctx.beginPath();
-    ctx.ellipse(264, 430, 60 * i, 34 * i, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 12;
-    ctx.beginPath();
-    ctx.ellipse(264, 430, 420 * Math.abs(Math.cos(a)) + 2, 420, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  // Faint background constellations.
-  ctx.strokeStyle = withAlpha('#cfd8ff', 0.18);
-  ctx.fillStyle = withAlpha('#ffffff', 0.55);
-  for (const shape of [[[110, 500], [150, 470], [196, 486], [222, 452]], [[350, 520], [392, 540], [420, 512], [455, 530]], [[300, 330], [330, 300], [372, 320]]]) {
-    strokePath(ctx, shape);
-    ctx.stroke();
-    for (const [x, y] of shape) {
-      star(ctx, x, y, 2.5, 4, 0.35);
-      ctx.fill();
-    }
-  }
-
+  paintSky(ctx);
+  paintStarChart(ctx);
+  paintSun(ctx);
+  paintMoon(ctx);
   // General illumination: warm lamp pools under the slings, the bumper cluster and the lanes.
   for (const [x, y, r, col, a] of [
-    [120, 600, 90, '#ffb36b', 0.32], [408, 600, 90, '#ffb36b', 0.32], [266, 215, 110, '#ffd59a', 0.3],
-    [272, 86, 90, '#ffe1a0', 0.22], [60, 470, 70, '#54d7c5', 0.22], [468, 470, 70, '#ff8a4a', 0.22],
-    [264, 700, 120, '#ffcf8a', 0.16], [122, 140, 70, '#b48cff', 0.22],
+    [120, 600, 90, '#ffb36b', 0.26], [408, 600, 90, '#ffb36b', 0.26], [266, 215, 110, '#ffd59a', 0.26],
+    [272, 86, 90, '#ffe1a0', 0.2], [60, 470, 70, '#54d7c5', 0.2], [468, 470, 70, '#ff8a4a', 0.2],
+    [122, 140, 70, '#b48cff', 0.2],
   ]) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, withAlpha(col, a));
@@ -101,8 +56,8 @@ export function paintFloor(scale = 1) {
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  paintOrreryInsert(ctx);
-  paintZodiacApron(ctx);
+  paintApron(ctx);
+  paintOrreryBase(ctx);
   paintLanes(ctx);
   paintInsertBases(ctx);
   ctx.restore();
@@ -111,51 +66,6 @@ export function paintFloor(scale = 1) {
   paintSlings(ctx);
   paintPlungerLane(ctx);
   return cv;
-}
-
-function paintOrreryInsert(ctx) {
-  const { x, y, r } = ORRERY_INSERT;
-  ctx.save();
-  const g = ctx.createRadialGradient(x, y, 4, x, y, r + 16);
-  g.addColorStop(0, withAlpha('#ffe7a8', 0.28));
-  g.addColorStop(0.6, withAlpha('#2a3a86', 0.35));
-  g.addColorStop(1, withAlpha('#0a1030', 0));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, r + 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(C.brass, 0.7);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x, y, r + 8, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 1;
-  // Degree ticks.
-  for (let i = 0; i < 72; i++) {
-    const a = (i * Math.PI) / 36;
-    const l = i % 6 === 0 ? 7 : 3;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a) * (r + 8), y + Math.sin(a) * (r + 8));
-    ctx.lineTo(x + Math.cos(a) * (r + 8 - l), y + Math.sin(a) * (r + 8 - l));
-    ctx.stroke();
-  }
-  // Orbit rings (the planets ride them in the dynamic layer).
-  ctx.strokeStyle = withAlpha(C.brassHi, 0.28);
-  for (const rr of [18, 32, 47, 62]) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rr, rr * 0.62, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function paintZodiacApron(ctx) {
-  // Brass lettering above the flippers: the game's name, engraved.
-  ctx.save();
-  ctx.fillStyle = withAlpha(C.brassHi, 0.55);
-  ctx.font = font(11, '600');
-  spacedText(ctx, 'THE LAST OBSERVATORY', 264, 640, 3);
-  ctx.restore();
 }
 
 function paintLanes(ctx) {
@@ -253,6 +163,7 @@ function paintWalls(ctx) {
         capsule(ctx, w, C.brass, w.r * 2);
         break;
       case 'slingBody':
+      case 'slingRubber':
         break;
       case 'rampFlank':
         capsule(ctx, w, withAlpha('#c9ced8', 0.9), w.r * 2);
@@ -269,20 +180,31 @@ function paintWalls(ctx) {
       ctx.scale(-1, 1);
     }
     ctx.beginPath();
-    ctx.moveTo(8, 392);
-    ctx.lineTo(56, 412);
-    ctx.lineTo(56, 500);
-    ctx.lineTo(26, 522);
-    ctx.lineTo(8, 522);
+    SIDE_BLOCK.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
-    const g = ctx.createLinearGradient(8, 392, 56, 522);
-    g.addColorStop(0, '#2b1a3f');
-    g.addColorStop(1, '#120a22');
+    const g = ctx.createLinearGradient(8, 392, 56, 536);
+    g.addColorStop(0, '#3a2350');
+    g.addColorStop(1, '#140b26');
     ctx.fillStyle = g;
     ctx.fill();
     ctx.strokeStyle = C.brass;
     ctx.lineWidth = 2;
     ctx.stroke();
+    // Enamel inlay and a compass-rose (left) or comet (right) engraving on the plinth.
+    ctx.strokeStyle = withAlpha(C.brassHi, 0.35);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(16, 412);
+    ctx.lineTo(46, 424);
+    ctx.lineTo(46, 492);
+    ctx.lineTo(24, 506);
+    ctx.stroke();
+    for (const [rx, ry] of [[18, 404], [50, 418], [50, 490], [16, 522]]) {
+      ctx.fillStyle = C.brassHi;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
   // Posts.
@@ -303,30 +225,89 @@ function paintWalls(ctx) {
 }
 
 function paintSlings(ctx) {
-  for (const flip of [1, -1]) {
+  for (const sl of SLINGS) {
+    const [a, b, c] = [sl.a, sl.b, sl.c];
     ctx.save();
-    if (flip < 0) {
-      ctx.translate(528, 0);
-      ctx.scale(-1, 1);
-    }
+    // Shadowed plastic over a lit cavity, then the engraved sun.
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath();
-    ctx.moveTo(88, 540);
-    ctx.lineTo(88, 612);
-    ctx.lineTo(150, 644);
+    ctx.moveTo(a[0] + 4, a[1] + 6);
+    ctx.lineTo(b[0] + 4, b[1] + 6);
+    ctx.lineTo(c[0] + 4, c[1] + 6);
     ctx.closePath();
-    const g = ctx.createLinearGradient(88, 540, 150, 644);
-    g.addColorStop(0, '#3a2350');
-    g.addColorStop(1, '#1a0f2a');
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.lineTo(c[0], c[1]);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(a[0], a[1], c[0], c[1]);
+    g.addColorStop(0, '#5a2f6e');
+    g.addColorStop(0.6, '#2c1640');
+    g.addColorStop(1, '#170b26');
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = C.brass;
+    ctx.strokeStyle = brassGradient(ctx, a[0], a[1], c[0], c[1]);
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round';
     ctx.stroke();
-    // A small sun engraved on each plinth.
-    ctx.fillStyle = withAlpha(C.solar, 0.7);
-    star(ctx, 104, 600, 7, 8, 0.5);
+    const mx = (a[0] + b[0] + c[0]) / 3;
+    const my = (a[1] + b[1] + c[1]) / 3;
+    glow(ctx, mx, my, 26, '#ff9a3c', 0.45);
+    ctx.fillStyle = withAlpha(C.solar, 0.85);
+    star(ctx, mx, my, 8, 8, 0.45);
     ctx.fill();
+    ctx.strokeStyle = withAlpha(C.brassHi, 0.6);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(mx, my, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    // Chrome corner posts.
+    for (const [px, py] of [a, b, c]) {
+      ctx.fillStyle = '#0a0a12';
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+      const pg = ctx.createRadialGradient(px - 1.5, py - 1.5, 0.5, px, py, 5);
+      pg.addColorStop(0, '#ffffff');
+      pg.addColorStop(1, '#7c8292');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/** The sling rubbers, drawn each frame: the kicking band bows out for a moment when it fires. */
+export function drawSlingRubbers(ctx, since) {
+  for (const sl of SLINGS) {
+    const [a, c] = [sl.a, sl.c];
+    const t = since(sl.id);
+    const kick = t < 0.12 ? Math.sin((t / 0.12) * Math.PI) * 6 : 0;
+    let nx = c[1] - a[1];
+    let ny = -(c[0] - a[0]);
+    const l = Math.hypot(nx, ny);
+    nx /= l;
+    ny /= l;
+    if (nx * (264 - a[0]) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const midx = (a[0] + c[0]) / 2 + nx * kick;
+    const midy = (a[1] + c[1]) / 2 + ny * kick;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [w, col] of [[7, '#0a0a12'], [5, '#f4efe4'], [1.2, 'rgba(255,255,255,0.9)']]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.quadraticCurveTo(midx, midy, c[0], c[1]);
+      ctx.stroke();
+    }
+    if (kick > 0) glow(ctx, midx, midy, 30, C.solar, kick / 6);
     ctx.restore();
   }
 }
@@ -349,158 +330,358 @@ function paintPlungerLane(ctx) {
   ctx.restore();
 }
 
-/** The raised layer: translucent ramp floors and their wire rails, drawn above floor balls. */
+/** Points every `step` px along a polyline, with the local direction. */
+function along(line, step) {
+  const out = [];
+  let carry = step / 2;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, ay] = line[i];
+    const [bx, by] = line[i + 1];
+    const l = Math.hypot(bx - ax, by - ay);
+    let d = carry;
+    while (d < l) {
+      out.push({ x: ax + ((bx - ax) * d) / l, y: ay + ((by - ay) * d) / l, dx: (bx - ax) / l, dy: (by - ay) / l });
+      d += step;
+    }
+    carry = d - l;
+  }
+  return out;
+}
+
+const RAMP_LIFT = { x: 7, y: 10 };
+
+/**
+ * The raised layer, drawn above floor balls. The Orrery and Telescope ramps are plastic channels
+ * on twin steel rails; the Solar, Lunar and Deep routes are three-wire forms. Each stands on brass
+ * columns whose feet and shadows fall on the playfield, so the height reads.
+ */
 export function paintRamps(scale = 1) {
   const cv = makeCanvas(Math.round(TABLE_W * scale), Math.round(TABLE_H * scale));
   const ctx = cv.getContext('2d');
   ctx.scale(scale, scale);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const draw = (name, line, plastic) => {
-    const tint = RAMP_TINT[name];
-    // Shadow on the playfield.
+  const shadow = (line, width) => {
     ctx.save();
-    ctx.translate(6, 8);
+    ctx.translate(RAMP_LIFT.x, RAMP_LIFT.y);
     smoothPath(ctx, line);
-    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-    ctx.lineWidth = RAMP_HALF_WIDTH * 2 + 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+    ctx.lineWidth = width;
     ctx.stroke();
     ctx.restore();
-    if (plastic) {
-      smoothPath(ctx, line);
-      ctx.strokeStyle = withAlpha(tint, 0.2);
-      ctx.lineWidth = RAMP_HALF_WIDTH * 2 + 4;
+  };
+  const columns = (line, step, skipStart = 0) => {
+    for (const p of along(line, step).slice(skipStart)) {
+      const fx = p.x + RAMP_LIFT.x;
+      const fy = p.y + RAMP_LIFT.y;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(fx + 2, fy + 2, 5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const g = ctx.createLinearGradient(fx - 3, 0, fx + 3, 0);
+      g.addColorStop(0, '#5e4116');
+      g.addColorStop(0.5, '#f6dc9a');
+      g.addColorStop(1, '#5e4116');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(p.x, p.y);
       ctx.stroke();
+      ctx.fillStyle = C.brassLo;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+      ctx.fill();
     }
+  };
+  const brackets = (line, step, half, color) => {
+    for (const p of along(line, step)) {
+      const nx = -p.dy;
+      const ny = p.dx;
+      ctx.strokeStyle = 'rgba(10,10,18,0.9)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x + nx * (half + 3), p.y + ny * (half + 3));
+      ctx.lineTo(p.x - nx * (half + 3), p.y - ny * (half + 3));
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      for (const k of [1, -1]) {
+        ctx.fillStyle = '#fff3d6';
+        ctx.beginPath();
+        ctx.arc(p.x + nx * (half + 2) * k, p.y + ny * (half + 2) * k, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  const plasticRamp = (name, line) => {
+    const tint = RAMP_TINT[name];
+    shadow(line, RAMP_HALF_WIDTH * 2 + 8);
+    columns(line, 92, 1);
+    // Channel floor: tinted plastic, lighter down the middle where the ball rolls.
+    smoothPath(ctx, line);
+    ctx.strokeStyle = withAlpha(tint, 0.3);
+    ctx.lineWidth = RAMP_HALF_WIDTH * 2 + 4;
+    ctx.stroke();
+    // Printed decal down the channel: a thin line of the ramp's colour with star marks.
+    smoothPath(ctx, line);
+    ctx.strokeStyle = withAlpha(tint, 0.55);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 10]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    smoothPath(ctx, line);
+    ctx.strokeStyle = withAlpha('#ffffff', 0.07);
+    ctx.lineWidth = RAMP_HALF_WIDTH;
+    ctx.stroke();
     const { left, right } = channelRails(line, RAMP_HALF_WIDTH);
     for (const rail of [left, right]) {
-      smoothPath(ctx, rail);
-      ctx.strokeStyle = '#0b0b14';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-      smoothPath(ctx, rail);
-      ctx.strokeStyle = plastic ? withAlpha(tint, 0.95) : '#d9dde6';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      smoothPath(ctx, rail);
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      for (const [w, col] of [[6, '#090912'], [4, '#9aa1b2'], [2.2, '#e6e9f0'], [0.9, 'rgba(255,255,255,0.95)']]) {
+        smoothPath(ctx, rail);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w;
+        ctx.stroke();
+      }
     }
-    // Cross ties every so often.
-    ctx.strokeStyle = withAlpha('#d9dde6', 0.55);
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < left.length; i++) {
+    brackets(line, 84, RAMP_HALF_WIDTH, '#aeb4c2');
+  };
+  const wireForm = (name, line) => {
+    const tint = RAMP_TINT[name];
+    shadow(line, 14);
+    columns(line, 120, 0);
+    const { left, right } = channelRails(line, 9);
+    const mid = channelRails(line, 0.01).left;
+    for (const rail of [left, right, mid]) {
+      for (const [w, col] of [[4, '#090912'], [2.2, rail === mid ? withAlpha(tint, 0.95) : '#d9dde6'], [0.8, 'rgba(255,255,255,0.9)']]) {
+        smoothPath(ctx, rail);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w;
+        ctx.stroke();
+      }
+    }
+    // Wire hoops that hold the three wires together.
+    for (const p of along(line, 34)) {
+      const nx = -p.dy;
+      const ny = p.dx;
+      ctx.strokeStyle = '#c9ced8';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(left[i][0], left[i][1]);
-      ctx.lineTo(right[i][0], right[i][1]);
+      ctx.moveTo(p.x + nx * 11, p.y + ny * 11);
+      ctx.lineTo(p.x - nx * 11, p.y - ny * 11);
       ctx.stroke();
     }
   };
-  draw('orrery', RAMPS.orrery.line, true);
-  draw('telescope', RAMPS.telescope.line, true);
-  draw('solar', RAMPS.solar.line, false);
-  draw('lunar', RAMPS.lunar.line, false);
-  draw('deep', RAMPS.deep.line, false);
-  // Ramp mouth signs.
+  wireForm('deep', RAMPS.deep.line);
+  wireForm('solar', RAMPS.solar.line);
+  wireForm('lunar', RAMPS.lunar.line);
+  plasticRamp('orrery', RAMPS.orrery.line);
+  plasticRamp('telescope', RAMPS.telescope.line);
+  // Ramp entrances: a brass lip with a name plate, so the shot's mouth is unmistakable.
   for (const [name, label] of [['orrery', 'ORRERY'], ['telescope', 'TELESCOPE']]) {
     const m = RAMPS[name].mouth;
+    const lip = ctx.createLinearGradient(m.x - m.half, 0, m.x + m.half, 0);
+    lip.addColorStop(0, C.brassLo);
+    lip.addColorStop(0.5, C.brassHi);
+    lip.addColorStop(1, C.brassLo);
+    ctx.fillStyle = lip;
+    ctx.beginPath();
+    ctx.roundRect(m.x - m.half - 2, m.y - 8, m.half * 2 + 4, 7, 2);
+    ctx.fill();
     ctx.fillStyle = '#120a22';
     ctx.strokeStyle = C.brass;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(m.x - 30, m.y - 64, 60, 15, 4);
+    ctx.roundRect(m.x - 33, m.y - 66, 66, 16, 4);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = C.brassHi;
     ctx.font = font(9, '700');
-    spacedText(ctx, label, m.x, m.y - 53, 1.5);
+    spacedText(ctx, label, m.x, m.y - 54.5, 1.6);
+  }
+  // Wire exits: a ring where each route sets the ball down.
+  for (const [route, p] of [['solar', RAMPS.solar.exit], ['deep', RAMPS.deep.exit], ['telescope', RAMPS.telescope.exit]]) {
+    ctx.strokeStyle = withAlpha(RAMP_TINT[route], 0.9);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 11, 0, Math.PI * 2);
+    ctx.stroke();
   }
   return cv;
 }
 
 // ---- moving parts -----------------------------------------------------------------------------
 
+const planetTextures = new Map();
+
+/** Each planet's face, painted once: Mars's craters and maria, Jupiter's belts and storm, Saturn's bands. */
+function planetTexture(planet) {
+  if (planetTextures.has(planet)) return planetTextures.get(planet);
+  const S = 64;
+  const cv = makeCanvas(S, S);
+  const ctx = cv.getContext('2d');
+  const rng = artRng(planet.length * 977);
+  if (planet === 'mars') {
+    ctx.fillStyle = '#b8462a';
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(120,30,14,0.35)' : 'rgba(230,140,90,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(rng() * S, rng() * S, 3 + rng() * 10, 2 + rng() * 5, rng() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = rng() * S;
+      const y = rng() * S;
+      const r = 1.5 + rng() * 4;
+      ctx.fillStyle = 'rgba(70,16,8,0.55)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,190,150,0.45)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(x - 0.4, y - 0.4, r, Math.PI, Math.PI * 1.8);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,240,230,0.7)';
+    ctx.beginPath();
+    ctx.ellipse(S / 2, 3, 12, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (planet === 'jupiter') {
+    const bands = ['#f1dcb4', '#c4875a', '#efd3a4', '#9e6036', '#f4e2c0', '#b5764a', '#e9cb9c', '#8f5a34', '#f0d9b0'];
+    const h = S / bands.length;
+    bands.forEach((c, k) => {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(0, k * h);
+      for (let x = 0; x <= S; x += 4) ctx.lineTo(x, k * h + Math.sin(x * 0.3 + k) * 1.6);
+      ctx.lineTo(S, (k + 1) * h + 2);
+      ctx.lineTo(0, (k + 1) * h + 2);
+      ctx.closePath();
+      ctx.fill();
+    });
+    for (let i = 0; i < 40; i++) {
+      ctx.strokeStyle = rng() < 0.5 ? 'rgba(255,246,226,0.35)' : 'rgba(110,60,30,0.3)';
+      ctx.lineWidth = 0.8;
+      const y = rng() * S;
+      ctx.beginPath();
+      ctx.moveTo(rng() * S, y);
+      ctx.bezierCurveTo(rng() * S, y + 2, rng() * S, y - 2, rng() * S, y + 1);
+      ctx.stroke();
+    }
+    // The great storm: an original swirl in rust and cream.
+    ctx.fillStyle = '#b04a2a';
+    ctx.beginPath();
+    ctx.ellipse(40, 40, 9, 5, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,220,190,0.8)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(40, 40, 6, 3, 0.1, 0.3, Math.PI * 1.7);
+    ctx.stroke();
+  } else {
+    const bands = ['#f6e6bd', '#d9bc7c', '#efd9a4', '#c4a160', '#f3e1b6', '#b89252'];
+    const h = S / bands.length;
+    bands.forEach((c, k) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, k * h, S, h + 1);
+    });
+    for (let i = 0; i < 24; i++) {
+      ctx.fillStyle = 'rgba(255,250,235,0.18)';
+      ctx.fillRect(0, rng() * S, S, 0.8);
+    }
+  }
+  planetTextures.set(planet, cv);
+  return cv;
+}
+
+function saturnRings(ctx, r, front, glowA) {
+  ctx.save();
+  ctx.rotate(-0.32);
+  const start = front ? 0 : Math.PI;
+  for (const [rx, ry, w, col] of [[r + 15, 7.5, 2, '#b08c4a'], [r + 11, 5.8, 3.2, '#f3dfae'], [r + 7, 4.2, 1.4, '#d9c08a']]) {
+    ctx.strokeStyle = withAlpha(col, 0.95);
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, start, start + Math.PI);
+    ctx.stroke();
+  }
+  if (glowA > 0) {
+    ctx.strokeStyle = withAlpha('#fff3c9', glowA);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r + 19 + (1 - glowA) * 14, 9 + (1 - glowA) * 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * A planet bumper: a brass skirt with bolts on a dark rubber base, the planet as its cap. A hit
+ * squashes the cap, lights the skirt and (for Saturn) sends a ring of light out along its orbit.
+ */
 export function drawPlanetBumper(ctx, b, since, time) {
   const pulse = since < 0.18 ? 1 - since / 0.18 : 0;
   const r = b.r * (1 - pulse * 0.12);
+  const hitCol = b.planet === 'mars' ? C.ember : b.planet === 'jupiter' ? C.solar : '#fff3c9';
   ctx.save();
   ctx.translate(b.x, b.y);
-  // Skirt ring.
-  ctx.fillStyle = '#0a0a12';
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.beginPath();
-  ctx.arc(2, 3, b.r + 6, 0, Math.PI * 2);
+  ctx.arc(4, 6, b.r + 7, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = brassGradient(ctx, -b.r, -b.r, b.r, b.r);
-  ctx.lineWidth = 4;
+  ctx.fillStyle = '#0b0b12';
   ctx.beginPath();
-  ctx.arc(0, 0, b.r + 3, 0, Math.PI * 2);
+  ctx.arc(0, 0, b.r + 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = brassGradient(ctx, -b.r, -b.r, b.r, b.r);
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r + 4, 0, Math.PI * 2);
   ctx.stroke();
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + time * 0.6;
-    ctx.fillStyle = withAlpha('#ffe7a8', 0.55 + 0.45 * Math.max(pulse, Math.sin(time * 4 + i) * 0.5 + 0.5));
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 + 0.3;
+    ctx.fillStyle = pulse > 0 ? withAlpha(hitCol, 0.6 + 0.4 * pulse) : '#3a2a10';
     ctx.beginPath();
-    ctx.arc(Math.cos(a) * (b.r + 3), Math.sin(a) * (b.r + 3), 1.6, 0, Math.PI * 2);
+    ctx.arc(Math.cos(a) * (b.r + 4), Math.sin(a) * (b.r + 4), 1.8, 0, Math.PI * 2);
     ctx.fill();
   }
-  if (pulse > 0) glow(ctx, 0, 0, b.r * 2.6, b.planet === 'mars' ? C.ember : b.planet === 'jupiter' ? C.solar : C.parchment, pulse);
+  if (pulse > 0) glow(ctx, 0, 0, b.r * 2.8, hitCol, pulse);
+  if (b.planet === 'saturn') {
+    // Support struts from the skirt to the rings.
+    ctx.strokeStyle = C.brassLo;
+    ctx.lineWidth = 2;
+    for (const k of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(k * (b.r + 2), 4);
+      ctx.lineTo(k * (b.r + 12), -2 * k);
+      ctx.stroke();
+    }
+    saturnRings(ctx, r, false, 0);
+  }
+  ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.clip();
-  if (b.planet === 'mars') {
-    const g = ctx.createRadialGradient(-r * 0.4, -r * 0.4, 1, 0, 0, r);
-    g.addColorStop(0, '#ffb08a');
-    g.addColorStop(0.5, '#c4472a');
-    g.addColorStop(1, '#4a120a');
-    ctx.fillStyle = g;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-    ctx.fillStyle = 'rgba(70,15,8,0.45)';
-    for (const [cx, cy, cr] of [[-6, 4, 4], [7, -5, 3], [3, 9, 2.5], [-9, -7, 2]]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (b.planet === 'jupiter') {
-    const g = ctx.createLinearGradient(0, -r, 0, r);
-    const bands = ['#f3dcb2', '#c98d58', '#efd2a1', '#a86a3c', '#f6e2bd', '#b9794a', '#e7c79a'];
-    bands.forEach((c, i) => g.addColorStop(i / (bands.length - 1), c));
-    ctx.fillStyle = g;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-    ctx.fillStyle = 'rgba(160,60,30,0.75)';
-    ctx.beginPath();
-    ctx.ellipse(r * 0.3 + Math.sin(time * 0.4) * 2, r * 0.3, 5, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const shade = ctx.createRadialGradient(-r * 0.4, -r * 0.4, 1, 0, 0, r * 1.1);
-    shade.addColorStop(0, 'rgba(255,255,255,0.25)');
-    shade.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = shade;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-  } else {
-    const g = ctx.createRadialGradient(-r * 0.4, -r * 0.4, 1, 0, 0, r);
-    g.addColorStop(0, '#fff1c9');
-    g.addColorStop(0.55, '#d6b46e');
-    g.addColorStop(1, '#5a4218');
-    ctx.fillStyle = g;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-  }
+  const spin = b.planet === 'jupiter' ? (time * 4) % 64 : 0;
+  const tex = planetTexture(b.planet);
+  ctx.drawImage(tex, -r - spin, -r, r * 2, r * 2);
+  if (spin) ctx.drawImage(tex, r - spin, -r, r * 2, r * 2);
+  const shade = ctx.createRadialGradient(-r * 0.45, -r * 0.45, r * 0.1, 0, 0, r * 1.05);
+  shade.addColorStop(0, 'rgba(255,255,255,0.35)');
+  shade.addColorStop(0.5, 'rgba(255,255,255,0)');
+  shade.addColorStop(1, 'rgba(0,0,10,0.7)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
   ctx.restore();
-  if (b.planet === 'saturn') {
-    // Saturn's ring passes in front of the planet.
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(-0.35);
-    ctx.strokeStyle = withAlpha('#f3dfae', 0.9);
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, b.r + 11, 6, 0, 0, Math.PI);
-    ctx.stroke();
-    ctx.strokeStyle = withAlpha('#b08c4a', 0.8);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, b.r + 15, 8, 0, 0, Math.PI);
-    ctx.stroke();
-    ctx.restore();
-  }
+  ctx.strokeStyle = 'rgba(255,240,210,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, Math.PI * 1.1, Math.PI * 1.6);
+  ctx.stroke();
+  if (b.planet === 'saturn') saturnRings(ctx, r, true, pulse);
+  ctx.restore();
 }
 
 export function drawFlipper(ctx, f) {
@@ -613,121 +794,173 @@ export function drawTopLane(ctx, lane, lit, time) {
   ctx.restore();
 }
 
-/** The Astral Switch turret: a brass orrery dial whose pointer swings to the route. */
+/**
+ * The Astral Switch turret, the table's signature: a geared brass drum on the ramp head. Its outer
+ * ring turns with the flap; each exit carries an engraved route plate that lights when selected,
+ * and the flap itself, a brass scoop in the route's colour, points at the exit the ball will take.
+ */
 export function drawSwitchTurret(ctx, sw, time) {
   const { x, y, r } = SWITCH;
   const aim = (sw.aim * Math.PI) / 180;
+  const col = ROUTE_COLOR[sw.route];
+  const fired = sw.sinceFire < 0.25 ? 1 - sw.sinceFire / 0.25 : 0;
   ctx.save();
-  // Route lamps at each exit.
-  for (const route of SWITCH.order) {
-    const a = SWITCH.exits[route];
-    const [lx, ly] = onRing(a, r + 2);
-    const on = route === sw.route;
-    if (on) glow(ctx, lx, ly, 26, ROUTE_COLOR[route], 0.85 + 0.15 * Math.sin(time * 6));
-    ctx.fillStyle = on ? ROUTE_COLOR[route] : withAlpha(ROUTE_COLOR[route], 0.25);
-    ctx.beginPath();
-    ctx.arc(lx, ly, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Housing.
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  // Shadow and geared outer ring (teeth turn with the flap).
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.beginPath();
-  ctx.arc(x + 5, y + 7, r, 0, Math.PI * 2);
+  ctx.arc(x + 6, y + 9, r + 7, 0, Math.PI * 2);
   ctx.fill();
-  const g = ctx.createRadialGradient(x - 8, y - 10, 2, x, y, r);
-  g.addColorStop(0, '#3a2a5a');
-  g.addColorStop(1, '#0e0820');
+  ctx.fillStyle = brassGradient(ctx, x - r, y - r, x + r, y + r);
+  ctx.beginPath();
+  const teeth = 36;
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = aim + (i / (teeth * 2)) * Math.PI * 2;
+    const rr = i % 2 === 0 ? r + 7 : r + 4;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(50,30,6,0.9)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Enamel face.
+  const g = ctx.createRadialGradient(x - 10, y - 12, 2, x, y, r);
+  g.addColorStop(0, '#3e2c66');
+  g.addColorStop(1, '#0c0720');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, r - 3, 0, Math.PI * 2);
+  ctx.arc(x, y, r + 1, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = brassGradient(ctx, x - r, y - r, x + r, y + r);
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(x, y, r - 1, 0, Math.PI * 2);
-  ctx.stroke();
-  // Zodiac ticks.
+  glow(ctx, x, y, r * 1.6, col, 0.25 + fired * 0.6);
   ctx.strokeStyle = withAlpha(C.brassHi, 0.6);
   ctx.lineWidth = 1;
   for (let i = 0; i < 24; i++) {
     const a = (i * Math.PI) / 12;
     ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6));
-    ctx.lineTo(x + Math.cos(a) * (r - 10), y + Math.sin(a) * (r - 10));
+    ctx.moveTo(x + Math.cos(a) * (r - 2), y + Math.sin(a) * (r - 2));
+    ctx.lineTo(x + Math.cos(a) * (r - (i % 2 ? 5 : 8)), y + Math.sin(a) * (r - (i % 2 ? 5 : 8)));
     ctx.stroke();
   }
-  // Pointer (the cup and kicker).
-  const col = ROUTE_COLOR[sw.route];
+  // Route plates at each exit: engraved names, lit for the selected route.
+  for (const route of SWITCH.order) {
+    const a = SWITCH.exits[route];
+    const on = route === sw.route;
+    const [lx, ly] = onRing(a, r + 16);
+    if (on) glow(ctx, lx, ly, 30, ROUTE_COLOR[route], 0.85 + 0.15 * Math.sin(time * 6));
+    ctx.fillStyle = on ? ROUTE_COLOR[route] : 'rgba(20,14,34,0.92)';
+    ctx.strokeStyle = on ? '#fff3d6' : withAlpha(ROUTE_COLOR[route], 0.7);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = on ? '#1a0e04' : ROUTE_COLOR[route];
+    ctx.font = font(8, '700');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(route[0].toUpperCase(), lx, ly + 0.5);
+  }
+  // The flap: a brass scoop that swings to the exit, its lip in the route colour.
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(aim);
-  ctx.fillStyle = col;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.moveTo(r - 3, 4);
+  ctx.lineTo(-8, -7);
+  ctx.lineTo(-8, 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = brassGradient(ctx, -10, -10, r, 10);
+  ctx.beginPath();
+  ctx.moveTo(r - 2, -3);
+  ctx.quadraticCurveTo(r * 0.4, -14, -10, -10);
+  ctx.lineTo(-10, 10);
+  ctx.quadraticCurveTo(r * 0.4, 14, r - 2, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(r - 2, -3);
+  ctx.lineTo(r - 2, 3);
+  ctx.stroke();
+  ctx.fillStyle = withAlpha(col, 0.9);
   ctx.beginPath();
   ctx.moveTo(r - 8, 0);
-  ctx.lineTo(-6, -8);
-  ctx.lineTo(-2, 0);
-  ctx.lineTo(-6, 8);
+  ctx.lineTo(4, -5);
+  ctx.lineTo(4, 5);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-  ctx.fillStyle = brassGradient(ctx, x - 6, y - 6, x + 6, y + 6);
-  ctx.beginPath();
-  ctx.arc(x, y, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  // Name plate.
-  ctx.save();
-  ctx.fillStyle = withAlpha(col, 0.95);
-  ctx.font = font(9, '700');
-  spacedText(ctx, sw.route.toUpperCase(), x, y + r + 16, 2);
-  ctx.restore();
-}
-
-export function drawMoonCradle(ctx, cradle, time) {
-  const [cx, cy] = RAMPS.lunar.cradle;
-  ctx.save();
-  glow(ctx, cx - 10, cy, 34, C.lunar, 0.35 + 0.25 * Math.sin(time * 2.2));
-  ctx.strokeStyle = '#e8f4ff';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx - 12, cy + 4, 22, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
-  ctx.fillStyle = withAlpha(C.lunar, 0.9);
-  ctx.font = font(8, '700');
-  spacedText(ctx, 'MOON CRADLE', cx - 12, cy + 38, 1.5);
-  ctx.restore();
-  for (let i = 0; i < CRADLE_SLOTS.length; i++) {
-    const s = CRADLE_SLOTS[i];
-    if (i >= cradle.length) {
-      ctx.strokeStyle = withAlpha(C.lunar, 0.4);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 9, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-}
-
-/** The orrery insert's planets, turning slowly; faster while an event runs. */
-export function drawOrreryPlanets(ctx, time, speed, colors) {
-  const { x, y } = ORRERY_INSERT;
-  const rings = [18, 32, 47, 62];
-  ctx.save();
-  glow(ctx, x, y, 22, C.solar, 0.9);
-  ctx.fillStyle = '#ffe7a8';
+  ctx.fillStyle = brassGradient(ctx, x - 7, y - 7, x + 7, y + 7);
   ctx.beginPath();
   ctx.arc(x, y, 7, 0, Math.PI * 2);
   ctx.fill();
-  rings.forEach((rr, i) => {
-    const a = time * speed * (1.4 / (i + 1)) + i * 1.7;
-    const px = x + Math.cos(a) * rr;
-    const py = y + Math.sin(a) * rr * 0.62;
-    ctx.fillStyle = colors[i];
-    glow(ctx, px, py, 9, colors[i], 0.6);
+  ctx.fillStyle = '#2a1a06';
+  ctx.beginPath();
+  ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // Name plate under the drum: the active route in its colour.
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,6,22,0.88)';
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x - 30, y + r + 9, 60, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.font = font(10, '700');
+  spacedText(ctx, sw.route.toUpperCase(), x, y + r + 21, 2.4);
+  ctx.restore();
+}
+
+/** The Moon Cradle: a silver crescent with two lock cups and a latch that closes over a held moon. */
+export function drawMoonCradle(ctx, cradle, time) {
+  const [cx, cy] = RAMPS.lunar.cradle;
+  ctx.save();
+  glow(ctx, cx - 12, cy, 40, C.lunar, 0.3 + 0.2 * Math.sin(time * 2.2) + cradle.length * 0.15);
+  // Crescent body.
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.arc(cx - 8, cy + 10, 28, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.arc(cx - 8, cy + 2, 22, 0.9 * Math.PI, 0.1 * Math.PI, true);
+  ctx.fill();
+  const g = ctx.createLinearGradient(cx - 40, cy, cx + 20, cy + 30);
+  g.addColorStop(0, '#f2f7ff');
+  g.addColorStop(0.5, '#9fb4d6');
+  g.addColorStop(1, '#4b5a7a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx - 12, cy + 6, 27, 0.08 * Math.PI, 0.92 * Math.PI);
+  ctx.arc(cx - 12, cy - 1, 21, 0.92 * Math.PI, 0.08 * Math.PI, true);
+  ctx.fill();
+  ctx.strokeStyle = withAlpha('#ffffff', 0.7);
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  // Lock cups and latches.
+  for (let i = 0; i < CRADLE_SLOTS.length; i++) {
+    const s = CRADLE_SLOTS[i];
+    const full = i < cradle.length;
+    ctx.fillStyle = full ? 'rgba(20,30,60,0.8)' : 'rgba(10,14,34,0.85)';
     ctx.beginPath();
-    ctx.arc(px, py, 3.2 + i * 0.4, 0, Math.PI * 2);
+    ctx.arc(s.x, s.y, 11, 0, Math.PI * 2);
     ctx.fill();
-  });
+    ctx.strokeStyle = full ? C.lunar : withAlpha(C.lunar, 0.45);
+    ctx.lineWidth = full ? 2 : 1;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(s.x, s.y - 11);
+    ctx.rotate(full ? 0 : -0.9);
+    ctx.fillStyle = brassGradient(ctx, -6, -2, 6, 2);
+    ctx.fillRect(-1, -1.5, 13, 3);
+    ctx.restore();
+  }
+  ctx.fillStyle = withAlpha(C.lunar, 0.95);
+  ctx.font = font(8, '700');
+  spacedText(ctx, cradle.length ? `MOON CRADLE  ${cradle.length}/2` : 'MOON CRADLE', cx - 12, cy + 44, 1.5);
   ctx.restore();
 }
 
