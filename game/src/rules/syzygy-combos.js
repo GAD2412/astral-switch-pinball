@@ -6,7 +6,7 @@
 //
 // Combos: major shots (orbits, ramps) made back to back within COMBO_WINDOW of interactive time.
 
-export const SYZYGY_WINDOW = 12;
+export const SYZYGY_WINDOW = 15;
 export const COMBO_WINDOW = 4.5;
 
 export class SyzygyChain {

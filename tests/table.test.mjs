@@ -100,7 +100,7 @@ test('a ball rests in the cradle of a raised flipper', () => {
   assert.ok(b.active && b.y < 700 && Math.hypot(b.vx, b.vy) < 20, 'cradled, not drained');
 });
 
-test('two Lunar locks then a third Lunar shot start Twin Moon Multiball with three balls', () => {
+test('the second Lunar lock starts Twin Moon Multiball: both moons released, a third ball fired, ball count kept', () => {
   const s = new GameSession({ seed: 3 });
   s.machine.world.balls.forEach((b) => s.machine.world.removeBall(b));
   s.machine.switch.reset('lunar');
@@ -115,13 +115,16 @@ test('two Lunar locks then a third Lunar shot start Twin Moon Multiball with thr
   fire();
   assert.equal(s.machine.cradle.length, 1);
   assert.ok(s.progress.has('twinMoons', 'lock1'));
-  fire();
-  assert.equal(s.machine.cradle.length, 2);
-  assert.ok(!s.multiball);
-  fire();
-  assert.ok(s.multiball, 'multiball started');
-  assert.equal(s.machine.cradle.length, 0);
-  assert.ok(s.machine.world.balls.filter((b) => b.active).length >= 3);
+  const ballNumber = s.ballNumber;
+  const b = makeBall(208, 440, LAYER_FLOOR);
+  b.vy = -2300;
+  b.life = 'playfield';
+  s.machine.world.addBall(b);
+  for (let i = 0; i < 3 * PHYSICS.hz; i++) s.step(DT);
+  assert.ok(s.multiball, 'multiball started on the second lock');
+  assert.equal(s.machine.cradle.length, 0, 'both moons physically released');
+  assert.ok(s.liveBalls().length >= 3, 'two released moons plus the fired ball');
+  assert.equal(s.ballNumber, ballNumber, 'no ball of the game was used up');
 });
 
 test('Syzygy: three different routes chain, a repeated route restarts, time holds while not interactive', () => {
@@ -137,8 +140,10 @@ test('Syzygy: three different routes chain, a repeated route restarts, time hold
   c.add('solar');
   c.add('solar');
   assert.deepEqual(c.routes, ['solar']);
-  c.tick(13, true);
-  assert.equal(c.routes.length, 0, 'the window closes after 12 s of play');
+  c.tick(14, true);
+  assert.equal(c.routes.length, 1, 'the window is still open at 14 s');
+  c.tick(2, true);
+  assert.equal(c.routes.length, 0, 'the window closes after 15 s of play');
 });
 
 test('the same seed replays the same game (fixed step, seeded rules)', () => {
@@ -158,7 +163,7 @@ test('autoplay soak: full games end, no ball escapes, no ball sits on the ramp l
   for (const seed of [1, 2, 3]) {
     const s = new GameSession({ seed });
     const bot = makeAutoplay(makeRng(seed * 99));
-    while (!s.over && s.time < 900) {
+    while (!s.over && s.time < 2400) {
       autoplayStep(s, bot, DT);
       s.cues = [];
       for (const b of s.machine.world.balls) {

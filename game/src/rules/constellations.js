@@ -5,6 +5,12 @@
 //   Solar Phoenix  two Solar-route ramps and the Comet bank, then a timed Radiant window
 //   Broken Compass the compass standups in the order the table lights them; each one turns the switch
 //   Eclipse Gate   two Deep loops and a Syzygy, then the Eclipse and its super jackpot
+// Restored, each one changes the rest of the game through a mechanism the table already has:
+//   Navigator      every new ball starts with a longer ball save (12 s instead of 8)
+//   Twin Moons     multiball jackpots pay double
+//   Solar Phoenix  the Comet Kickback relights at the start of every ball
+//   Broken Compass the compass becomes a route selector: N Solar, E Lunar, S Deep, W one step back
+//   Eclipse Gate   the Deep route pays double
 // Star positions are in a unit box for the Star Atlas; `lines` join node indices.
 
 export const CONSTELLATIONS = [
@@ -12,6 +18,7 @@ export const CONSTELLATIONS = [
     id: 'navigator',
     name: 'THE NAVIGATOR',
     hint: 'Orbit · Orrery Ramp · Telescope',
+    gift: 'BALL SAVE 12 S',
     color: '#ffe1a0',
     nodes: ['orbit', 'orrery', 'telescope'],
     labels: ['ORBIT', 'ORRERY', 'TELESCOPE'],
@@ -22,6 +29,7 @@ export const CONSTELLATIONS = [
     id: 'twinMoons',
     name: 'THE TWIN MOONS',
     hint: 'Lock 2 on LUNAR · Multiball jackpots',
+    gift: 'JACKPOTS ×2',
     color: '#9fd3ff',
     nodes: ['lock1', 'lock2', 'multiball', 'jackpot1', 'jackpot2'],
     labels: ['LOCK', 'LOCK', 'MULTIBALL', 'JACKPOT', 'JACKPOT'],
@@ -32,6 +40,7 @@ export const CONSTELLATIONS = [
     id: 'solarPhoenix',
     name: 'THE SOLAR PHOENIX',
     hint: '2 SOLAR ramps · Comet bank · Radiant',
+    gift: 'KICKBACK EVERY BALL',
     color: '#ffb547',
     nodes: ['solar1', 'solar2', 'comets', 'radiant', 'phoenix'],
     labels: ['SOLAR', 'SOLAR', 'COMETS', 'RADIANT', 'PHOENIX'],
@@ -42,6 +51,7 @@ export const CONSTELLATIONS = [
     id: 'brokenCompass',
     name: 'THE BROKEN COMPASS',
     hint: 'Compass targets in the lit order',
+    gift: 'COMPASS PICKS ROUTE',
     color: '#54d7c5',
     nodes: ['c1', 'c2', 'c3', 'c4'],
     labels: ['', '', '', ''],
@@ -52,6 +62,7 @@ export const CONSTELLATIONS = [
     id: 'eclipseGate',
     name: 'THE ECLIPSE GATE',
     hint: '2 DEEP loops · a Syzygy · Eclipse',
+    gift: 'DEEP ROUTE ×2',
     color: '#cb557a',
     nodes: ['deep1', 'deep2', 'syzygy', 'eclipse', 'super'],
     labels: ['DEEP', 'DEEP', 'SYZYGY', 'ECLIPSE', 'SUPER'],

@@ -18,7 +18,7 @@
 //   - Ball save returns the ball to the plunger without ending any event.
 //   - A shot repeated within REPEAT_WINDOW scores half, and bumpers stop paying after 40 hits a ball.
 
-import { PLUNGER } from '../table/table-layout.js';
+import { KICKBACK, PLUNGER } from '../table/table-layout.js';
 import { ROUTES } from '../table/astral-switch.js';
 import { TableMachine } from '../table/table-machine.js';
 import { CONSTELLATIONS, ConstellationProgress } from './constellations.js';
@@ -84,6 +84,8 @@ export class GameSession {
     this.eclipsePending = false;
     this.multiball = false;
     this.finale = null;
+    /** Comet Kickback: lit by clearing the Comet bank, stays lit until it fires once. */
+    this.kickback = false;
     this.lastShot = new Map();
     this.highlight = null;
     this.startBall();
@@ -117,7 +119,12 @@ export class GameSession {
   }
 
   startBall() {
-    this.ballSave = BALL_SAVE;
+    const p = this.progress;
+    this.ballSave = p.restored('navigator') ? 12 : BALL_SAVE;
+    if (p.restored('solarPhoenix') && !this.kickback) {
+      this.kickback = true;
+      this.cue('kickbackLit');
+    }
     this.ballSaveArmed = true;
     this.tiltWarnings = 0;
     this.tilted = false;
@@ -340,8 +347,18 @@ export class GameSession {
   }
 
   onCompass(id) {
-    if (this.progress.restored('brokenCompass') || this.finale) {
+    if (this.finale) {
       this.add(SCORE.compassWrong);
+      return;
+    }
+    if (this.progress.restored('brokenCompass')) {
+      // The mended compass is a route selector: N Solar, E Lunar, S Deep, W one step back.
+      const sw = this.machine.switch;
+      const want = { compassN: 'solar', compassE: 'lunar', compassS: 'deep' }[id];
+      const turn = want ? stepsTo(sw.pendingRoute(), want) : -1;
+      const route = turn !== 0 ? sw.request(turn) : sw.pendingRoute();
+      this.add(SCORE.compassRight);
+      this.say(`COMPASS → ${route.toUpperCase()}`, '', routeColor(route));
       return;
     }
     const want = this.compassOrder[this.compassStep];
@@ -359,7 +376,11 @@ export class GameSession {
 
   onCometBank() {
     this.add(SCORE.dropBank);
-    this.say('COMET BANK', '', '#ffb547');
+    if (!this.kickback && !this.finale) {
+      this.kickback = true;
+      this.say('KICKBACK LIT', 'the left outlane will throw one ball back', '#ffb547');
+      this.cue('kickbackLit');
+    } else this.say('COMET BANK', '', '#ffb547');
     const p = this.progress;
     if (!p.has('solarPhoenix', 'comets')) this.light('solarPhoenix', 'comets');
     this.maybeRadiant();
@@ -386,6 +407,22 @@ export class GameSession {
     }
     if ((e.id === 'leftOrbitLane' || e.id === 'rightOrbitLane') && e.dir === 1) this.onMajorShot('orbit', e.id === 'leftOrbitLane' ? 'leftOrbit' : 'rightOrbit');
     if ((e.id === 'outlaneL' || e.id === 'outlaneR') && e.dir === 1) this.cue('outlane');
+    if (e.id === 'kickback' && e.dir === 1) this.fireKickback(e.ball);
+  }
+
+  /** The kickback arm throws a ball back up the left outlane: once per lighting, never twice for one ball. */
+  fireKickback(ball) {
+    if (!this.kickback || ball.kickedBack || this.tilted) return;
+    this.kickback = false;
+    ball.kickedBack = true;
+    const [ax, ay] = KICKBACK.aim;
+    const l = Math.hypot(ax, ay);
+    ball.vx = (ax / l) * KICKBACK.speed;
+    ball.vy = (ay / l) * KICKBACK.speed;
+    this.machine.markStruck('kickback');
+    this.add(SCORE.sling * 10);
+    this.say('KICKBACK', 'clear the Comets to relight', '#ffb547');
+    this.cue('kickback');
   }
 
   onLayer(e) {
@@ -476,7 +513,8 @@ export class GameSession {
 
   /** A ball finished a route of the Astral Switch. */
   onRoute(route, ball = null) {
-    const mult = cappedMultiplier(this.syzygy.multiplierFor(route), this.radiantFactor());
+    const deepSky = route === 'deep' && this.progress.restored('eclipseGate') ? 2 : 1;
+    const mult = cappedMultiplier(this.syzygy.multiplierFor(route), this.radiantFactor(), deepSky);
     const v = this.add(SCORE.route[route], mult);
     const chain = this.syzygy.add(route);
     this.cue('route', { route });
@@ -546,20 +584,19 @@ export class GameSession {
       this.kickFromCradle(ball);
       return;
     }
-    if (m.cradle.length < 2) {
-      ball.life = 'locked';
-      m.lockBall(ball);
-      this.add(SCORE.lock);
-      const n = m.cradle.length;
-      this.light('twinMoons', `lock${n}`);
-      this.say(`MOON LOCK ${n}`, n === 1 ? 'one more moon to lock' : 'cradle full · next LUNAR starts multiball', '#9fd3ff', true);
-      this.cue('lock', { n });
+    ball.life = 'locked';
+    m.lockBall(ball);
+    this.add(SCORE.lock);
+    const n = m.cradle.length;
+    this.light('twinMoons', `lock${Math.min(2, n)}`);
+    this.cue('lock', { n });
+    if (n < 2) {
+      this.say('MOON LOCK 1', 'one more LUNAR shot starts multiball', '#9fd3ff', true);
       this.serve().life = 'plunger';
       return;
     }
-    // Cradle full: the entering ball joins the two locked moons.
-    m.lockBall(ball);
-    this.startMultiball();
+    // The second moon: both cradle balls drop back into play and a third is fired from the plunger.
+    setTimeoutFree(this, 0.6, () => this.startMultiball(1));
   }
 
   kickFromCradle(ball) {
@@ -568,9 +605,19 @@ export class GameSession {
     this.cue('kickout');
   }
 
-  startMultiball() {
-    const released = this.machine.releaseCradle();
+  /** Release the cradle and fire `extra` more balls from the plunger: the game's ball count is untouched. */
+  startMultiball(extra = 0) {
+    if (this.over || this.multiball) return;
+    const m = this.machine;
+    const released = m.releaseCradle();
     for (const b of released) b.life = 'playfield';
+    for (let i = 0; i < extra; i++) {
+      setTimeoutFree(this, 0.5 + i * 1.2, () => {
+        if (this.over || !this.multiball) return;
+        this.serve();
+        setTimeoutFree(this, 0.3, () => m.autoLaunch(0.92));
+      });
+    }
     this.multiball = true;
     this.ballSave = Math.max(this.ballSave, 10);
     this.ballSaveArmed = true;
@@ -580,7 +627,9 @@ export class GameSession {
   }
 
   jackpot(where) {
-    const v = this.add(SCORE.jackpot, cappedMultiplier(this.radiantFactor()));
+    // The same jackpot shot repeated inside REPEAT_WINDOW pays half: no farming the cradle.
+    const twin = this.progress.restored('twinMoons') ? 2 : 1;
+    const v = this.add(SCORE.jackpot, cappedMultiplier(this.radiantFactor(), twin, this.repeatFactor(`jackpot-${where}`)));
     const p = this.progress;
     if (!p.has('twinMoons', 'jackpot1')) this.light('twinMoons', 'jackpot1');
     else if (!p.has('twinMoons', 'jackpot2')) this.light('twinMoons', 'jackpot2');

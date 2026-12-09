@@ -14,6 +14,14 @@ export const FLIPPER_SPECS = [
   { id: 'flipperR', pivotX: mx(173), pivotY: 692, length: 80, baseRadius: 11, tipRadius: 6, restAngle: 0.58, upAngle: -0.68, dir: -1 },
 ];
 
+/** The Comet Kickback: an arm at the foot of the left outlane, lit by clearing the Comet bank. */
+export const KICKBACK = { x: 24, y: 700, sensorY: 690, aim: [0.3, -1], speed: 1500 };
+
+/** Inlane/outlane divider posts: their height sets how wide the outlane mouth is. */
+export const DIVIDER_TOP = { x: 50, y: 540 };
+/** The left side block (Compass bank backing); the right one is its mirror. */
+export const SIDE_BLOCK = [[8, 392], [56, 412], [56, 496], [30, 514], [8, 536]];
+
 export const PLUNGER = { x: 536, restY: 740, laneLeft: 520, laneRight: 552, minSpeed: 900, maxSpeed: 2700 };
 
 /** The Astral Switch chamber at the head of the Orrery Ramp. Angles in degrees, screen space. */
@@ -166,22 +174,33 @@ export function buildTableShapes() {
 
   // Side blocks: the Compass bank's backing on the left, the Comet bank's on the right. Below them a
   // gap above each slingshot leads to the inlane and, past the lane guide's post, the outlane.
-  polyline(walls, [[8, 392], [56, 412], [56, 500], [26, 522], [8, 522]], { r: 4, art: 'structure' });
-  polyline(walls, [[520, 392], [mx(56), 412], [mx(56), 500], [mx(26), 522], [520, 522]], { r: 4, art: 'structure' });
+  // Their undersides slope down toward the side wall: a ball thrown up an outlane is turned out
+  // toward the inlane mouth instead of jamming under the block.
+  polyline(walls, SIDE_BLOCK, { r: 4, art: 'structure' });
+  polyline(walls, SIDE_BLOCK.map(([x, y]) => [x === 8 ? 520 : mx(x), y]), { r: 4, art: 'structure' });
 
-  // Inlane / outlane guides and the outlane inner walls.
-  polyline(walls, [[40, 560], [40, 628], [177, 686]], { r: 4, art: 'laneGuide' });
+  // Inlane / outlane guides, each topped by a rubber post, and the outlane inner walls. The post
+  // height leaves the outlane mouth a little wider than the ball: a ball has to be travelling
+  // outward to get in, and a nudge or a lit kickback can still save it.
+  const D = DIVIDER_TOP;
+  for (const x of [D.x, mx(D.x)]) circles.push({ x, y: D.y, r: 5, layers: F, e: 0.5, kind: 'post', id: null, enabled: true });
+  polyline(walls, [[D.x, D.y], [40, 590], [40, 628], [177, 686]], { r: 4, art: 'laneGuide' });
   wall(walls, 40, 628, 40, 790, { r: 4, art: 'apron' });
-  polyline(walls, [[mx(40), 560], [mx(40), 628], [mx(177), 686]], { r: 4, art: 'laneGuide' });
+  polyline(walls, [[mx(D.x), D.y], [mx(40), 590], [mx(40), 628], [mx(177), 686]], { r: 4, art: 'laneGuide' });
   wall(walls, mx(40), 628, mx(40), 790, { r: 4, art: 'apron' });
 
-  // Slingshots: the hypotenuse is the kicking rubber.
+  // Slingshots: the middle of the hypotenuse is the kicking rubber; its two ends are dead rubber
+  // around the corner posts, so a ball clipping a corner is not fired sideways into an outlane.
   const slings = [
     { id: 'slingL', a: [88, 540], b: [88, 612], c: [150, 644] },
     { id: 'slingR', a: [mx(88), 540], b: [mx(88), 612], c: [mx(150), 644] },
   ];
   for (const s of slings) {
-    wall(walls, s.a[0], s.a[1], s.c[0], s.c[1], { r: 4, e: 0.5, kick: 480, kickMin: 150, id: s.id, kind: 'sling', art: 'slingRubber' });
+    const along = (t) => [s.a[0] + (s.c[0] - s.a[0]) * t, s.a[1] + (s.c[1] - s.a[1]) * t];
+    const [p, q] = [along(0.18), along(0.85)];
+    wall(walls, s.a[0], s.a[1], p[0], p[1], { r: 4, e: 0.4, art: 'slingRubber' });
+    wall(walls, p[0], p[1], q[0], q[1], { r: 4, e: 0.5, kick: 450, kickMin: 150, id: s.id, kind: 'sling', art: 'slingRubber' });
+    wall(walls, q[0], q[1], s.c[0], s.c[1], { r: 4, e: 0.4, art: 'slingRubber' });
     wall(walls, s.a[0], s.a[1], s.b[0], s.b[1], { r: 3, art: 'slingBody' });
     wall(walls, s.b[0], s.b[1], s.c[0], s.c[1], { r: 3, art: 'slingBody' });
   }
@@ -249,6 +268,7 @@ export function buildTableShapes() {
   lineSensors.push({ ax: 522, ay: 600, bx: 550, by: 600, nx: 0, ny: -1, layers: F, id: 'shooterLane' });
   lineSensors.push({ ax: 10, ay: 600, bx: 38, by: 600, nx: 0, ny: 1, layers: F, id: 'outlaneL' });
   lineSensors.push({ ax: mx(38), ay: 600, bx: mx(10), by: 600, nx: 0, ny: 1, layers: F, id: 'outlaneR' });
+  lineSensors.push({ ax: 10, ay: KICKBACK.sensorY, bx: 38, by: KICKBACK.sensorY, nx: 0, ny: 1, layers: F, id: 'kickback' });
   lineSensors.push({ ax: 44, ay: 600, bx: 84, by: 600, nx: 0, ny: 1, layers: F, id: 'inlaneL' });
   lineSensors.push({ ax: mx(84), ay: 600, bx: mx(44), by: 600, nx: 0, ny: 1, layers: F, id: 'inlaneR' });
   lineSensors.push({ ax: 160, ay: 260, bx: 200, by: 260, nx: 0, ny: -1, layers: R, id: 'orreryClimb' });
