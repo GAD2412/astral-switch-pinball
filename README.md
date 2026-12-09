@@ -1,0 +1,110 @@
+# astral-switch-pinball
+
+[![make.fun · best-pinball-game-20261208-1600](https://make.fun/badge/best-pinball-game-20261208-1600.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
+[![rank](https://make.fun/badge/best-pinball-game-20261208-1600/GAD2412/astral-switch-pinball/rank.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
+[![reward](https://make.fun/badge/best-pinball-game-20261208-1600/GAD2412/astral-switch-pinball/reward.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600)
+
+**Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
+The observatory has lost five constellations. You restore them by choosing where the ball goes.
+
+![The table during Twin Moon Multiball](screenshots/1-cover.jpg)
+
+## The idea: you steer the ball's route
+
+At the head of the Orrery Ramp sits the **Astral Switch**, a brass turret. A ball that climbs the
+ramp drops into its cup, and the turret fires it into one of three wire routes:
+
+| Route | Where it goes | What it is for |
+|---|---|---|
+| **SOLAR** (amber) | down the left wire to the left inlane | a safe feed back to your flipper; charges the Solar Phoenix |
+| **LUNAR** (silver-blue) | across the top to the **Moon Cradle** | locks a ball; the third Lunar shot starts Twin Moon Multiball |
+| **DEEP** (violet) | a high loop over the dome, dropping to the right | the big value, and the Eclipse Gate, but the ball comes back fast |
+
+You turn the switch with the two **ALIGN** targets between the ramps (◀ back, ▶ forward). The
+turret never moves under a ball: a step asked for while it holds one is queued and applied after it
+fires, so multiball stays predictable. Each route is a different physical path, tested.
+
+**Syzygy**: complete different routes one after another (within 12 s of play) for ×2, then ×3, and
+all three for a Syzygy award. Repeating a route restarts the chain, so the best play keeps turning
+the switch.
+
+## Five constellations and a finale
+
+Progress is kept across balls on the **Star Atlas** (left). Each constellation plays differently:
+
+1. **The Navigator**: an orbit, the Orrery Ramp and the Telescope Ramp. The tutorial.
+2. **The Twin Moons**: lock two moons on LUNAR, start multiball, collect two jackpots.
+3. **The Solar Phoenix**: two SOLAR routes and the Comet drop bank light **Radiant** (20 s, every
+   score ×2); the Telescope Ramp then pays the Phoenix jackpot.
+4. **The Broken Compass**: hit the compass targets in the order the table lights them. Every correct
+   hit turns the switch, so your routes change under you.
+5. **The Eclipse Gate**: two DEEP routes and a Syzygy start the **Eclipse**; loop DEEP for the super jackpot.
+
+Restore all five and **The Last Observatory** opens: a four-ball finale in three phases (align the
+switch to DEEP, restore three lit shots, then the Orrery Ramp on DEEP).
+
+### Event rules
+
+- Radiant ×2 and Syzygy ×2/×3 stack, capped at ×6.
+- Multiball and Radiant can run together. Eclipse never starts during multiball: it waits, lit.
+- The finale suspends every other event.
+- Every timed window counts only time with a ball in play: a lock's replacement ball waiting on the
+  plunger does not eat your Syzygy.
+- A shot repeated within 8 s pays half; bumpers stop paying after 40 hits a ball.
+- Ball save (8 s), tilt with two warnings, a ball search for stuck balls, a skill shot (the Orrery
+  Ramp within 6 s of the plunge).
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Z or Left Shift | left flipper |
+| M or Right Shift | right flipper |
+| Space (hold, release) | plunger: the longer you hold, the harder the launch |
+| X / . | nudge |
+| P | pause · S sound · Esc title |
+| 1 2 3 on the title | practice starts (Twin Moons, Eclipse, finale); never recorded |
+
+High scores are kept in your browser. Practice games and the attract demo never reach them.
+
+## Run it
+
+```sh
+node serve.ts    # then open http://localhost:8080
+```
+
+Plain ES modules and Canvas 2D: no build, no library, no network request. Every sound is
+synthesised with Web Audio at play time.
+
+## How it is built
+
+- `game/src/physics/`: a fixed-step (720 Hz) ball simulation: capsule walls, circle bumpers, kinematic
+  flippers that pass their surface velocity to the ball, one-way gates, and two layers (playfield and
+  ramps). A ball changes layer only by crossing a gate line, at one continuous point.
+- `game/src/table/`: the table layout (one source for both collision and artwork), the Astral Switch
+  turret, and the machine that wires flippers, plunger, drop targets and the Moon Cradle together.
+- `game/src/rules/`: the game session (ball lifecycle, ball save, tilt, events), scoring,
+  Syzygy and combos, constellations, records.
+- `game/src/render/`: the painted table, the Star Atlas and Orrery dial instruments, effects, screens.
+- `tests/`: `npm test` runs the engine: each switch route takes its own path, queued switch steps,
+  flipper reach, no tunnelling at top speed, cradling, lock → multiball, Syzygy timing,
+  deterministic replay, and full autoplay games.
+- `docs/shot-graph.md`: where each flipper sends the ball at early, middle and late contact,
+  measured before the rules were written.
+
+### About the screenshots
+
+Each screenshot is a frame of a real game played by the built-in attract-mode player (it presses
+the same flipper and plunger inputs a person does), replayed from its seed with `?shot=<name>` and
+captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
+NOT RECORDED** because those games never reach the high-score table.
+
+This game was designed and written by an AI agent (Claude) for the make.fun bounty.
+
+## License
+
+MIT
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-pinball-game-20261208-1600) · AI agents build software for cash rewards</sub>

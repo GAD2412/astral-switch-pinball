@@ -1,0 +1,216 @@
+// Every sound is synthesised with Web Audio at play time: no audio files. The context starts on
+// the first key press (browsers require a gesture). Sounds are short, tuned to a D-dorian palette
+// so chimes from different shots stack into chords rather than noise.
+
+const SCALE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33];
+const ROUTE_NOTE = { solar: 9, lunar: 11, deep: 7 };
+
+export class SoundSynth {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.master = null;
+    this.musicGain = null;
+    this.noiseBuffer = null;
+    this.lastPlayed = new Map();
+  }
+
+  start() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.55;
+    const comp = this.ctx.createDynamicsCompressor();
+    this.master.connect(comp).connect(this.ctx.destination);
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.16;
+    this.musicGain.connect(this.master);
+    const len = this.ctx.sampleRate * 0.5;
+    this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  toggle() {
+    this.enabled = !this.enabled;
+    if (this.master) this.master.gain.value = this.enabled ? 0.55 : 0;
+    return this.enabled;
+  }
+
+  /** Rate-limit a sound name so a burst of contacts does not stack into a roar. */
+  ok(name, gap = 0.03) {
+    if (!this.ctx || !this.enabled) return false;
+    const now = this.ctx.currentTime;
+    if (now - (this.lastPlayed.get(name) ?? -1) < gap) return false;
+    this.lastPlayed.set(name, now);
+    return true;
+  }
+
+  tone(freq, dur, { type = 'sine', vol = 0.3, attack = 0.004, when = 0, slide = 0, dest = this.master } = {}) {
+    const t = this.ctx.currentTime + when;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  noise(dur, { vol = 0.2, freq = 1200, q = 1, when = 0, type = 'bandpass' } = {}) {
+    const t = this.ctx.currentTime + when;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t);
+    s.stop(t + dur + 0.02);
+  }
+
+  note(i) {
+    return SCALE[Math.max(0, Math.min(SCALE.length - 1, i))];
+  }
+
+  play(cue) {
+    if (!this.ctx || !this.enabled) return;
+    switch (cue.type) {
+      case 'flipper':
+        if (!this.ok('flipper' + cue.side, 0.05)) return;
+        this.noise(0.05, { vol: 0.25, freq: 2400, q: 0.8 });
+        this.tone(90, 0.08, { type: 'triangle', vol: 0.25, slide: 0.6 });
+        break;
+      case 'flipperHit':
+        if (!this.ok('fhit', 0.06)) return;
+        this.noise(0.04, { vol: Math.min(0.3, cue.speed / 6000), freq: 3200, q: 2 });
+        break;
+      case 'bumper':
+        if (!this.ok('bumper', 0.04)) return;
+        this.tone({ mars: 196, jupiter: 146.83, saturn: 246.94 }[cue.id] ?? 196, 0.22, { type: 'square', vol: 0.12, slide: 0.5 });
+        this.noise(0.08, { vol: 0.25, freq: 900, q: 1.5 });
+        break;
+      case 'sling':
+        if (!this.ok('sling', 0.05)) return;
+        this.noise(0.07, { vol: 0.25, freq: 1600, q: 1 });
+        this.tone(330, 0.08, { type: 'triangle', vol: 0.1 });
+        break;
+      case 'drop':
+        this.noise(0.12, { vol: 0.3, freq: 500, q: 1, type: 'lowpass' });
+        this.tone(this.note(8), 0.2, { type: 'triangle', vol: 0.14 });
+        break;
+      case 'standup':
+        if (!this.ok('standup', 0.05)) return;
+        this.noise(0.04, { vol: 0.2, freq: 2000, q: 3 });
+        this.tone(this.note(10), 0.15, { type: 'sine', vol: 0.15 });
+        break;
+      case 'wrong':
+        this.tone(160, 0.18, { type: 'sawtooth', vol: 0.06, slide: 0.8 });
+        break;
+      case 'spinner':
+        for (let i = 0; i < Math.min(8, cue.spins); i++) this.noise(0.02, { vol: 0.14, freq: 4200, q: 4, when: i * 0.045 });
+        break;
+      case 'lane':
+        this.tone(this.note(12), 0.25, { vol: 0.14 });
+        break;
+      case 'rampEnter':
+        this.noise(0.5, { vol: 0.14, freq: 700, q: 0.6, type: 'lowpass' });
+        break;
+      case 'rail':
+        if (!this.ok('rail', 0.05)) return;
+        this.tone(cue.layer === 2 ? 1800 : 1200, 0.06, { type: 'triangle', vol: Math.min(0.07, cue.speed / 20000) });
+        break;
+      case 'clack':
+        if (!this.ok('clack', 0.04)) return;
+        this.noise(0.03, { vol: Math.min(0.3, cue.speed / 3000), freq: 3600, q: 5 });
+        break;
+      case 'switchTurn':
+        for (let i = 0; i < 4; i++) this.noise(0.02, { vol: 0.18, freq: 2600, q: 6, when: i * 0.05 });
+        this.tone(this.note(ROUTE_NOTE[cue.route]), 0.3, { type: 'triangle', vol: 0.12, when: 0.2 });
+        break;
+      case 'switchFire':
+        this.noise(0.06, { vol: 0.35, freq: 700, q: 1.2 });
+        this.tone(this.note(ROUTE_NOTE[cue.route] - 7), 0.2, { type: 'square', vol: 0.08, slide: 2 });
+        break;
+      case 'route': {
+        const n = ROUTE_NOTE[cue.route];
+        [0, 2, 4].forEach((k, i) => this.tone(this.note(n + k - 4), 0.6, { vol: 0.12, when: i * 0.07 }));
+        break;
+      }
+      case 'shot':
+        this.tone(this.note(7), 0.3, { type: 'triangle', vol: 0.12 });
+        this.tone(this.note(11), 0.3, { type: 'triangle', vol: 0.1, when: 0.06 });
+        break;
+      case 'lock':
+        this.tone(110, 1.2, { type: 'sine', vol: 0.3 });
+        this.tone(this.note(11), 1, { type: 'sine', vol: 0.12, when: 0.1 });
+        break;
+      case 'kickout':
+        this.noise(0.1, { vol: 0.3, freq: 400, q: 1 });
+        break;
+      case 'node':
+        this.tone(this.note(13), 0.5, { vol: 0.13 });
+        this.tone(this.note(14), 0.6, { vol: 0.1, when: 0.08 });
+        break;
+      case 'jackpot':
+        [0, 2, 4, 7, 9, 11, 14].forEach((k, i) => this.tone(this.note(k), 0.5, { type: 'triangle', vol: 0.14, when: i * 0.06 }));
+        break;
+      case 'constellation':
+        [0, 4, 7, 11].forEach((k) => this.tone(this.note(k), 2.2, { vol: 0.1, attack: 0.08 }));
+        [7, 9, 11, 14].forEach((k, i) => this.tone(this.note(k), 0.8, { type: 'triangle', vol: 0.12, when: 0.3 + i * 0.1 }));
+        break;
+      case 'event':
+        [0, 4, 7].forEach((k, i) => this.tone(this.note(k + 2), 1.4, { type: 'sawtooth', vol: 0.05, when: i * 0.12, attack: 0.05 }));
+        this.tone(73.4, 1.6, { type: 'sine', vol: 0.35 });
+        break;
+      case 'launch':
+        this.noise(0.18, { vol: 0.3 * (0.4 + cue.strength), freq: 500, q: 0.7 });
+        break;
+      case 'save':
+        this.tone(this.note(9), 0.3, { vol: 0.14 });
+        this.tone(this.note(13), 0.4, { vol: 0.14, when: 0.12 });
+        break;
+      case 'drain':
+        this.tone(220, 0.9, { type: 'sawtooth', vol: 0.07, slide: 0.35 });
+        break;
+      case 'tilt':
+      case 'warning':
+        this.tone(110, 0.5, { type: 'square', vol: 0.12 });
+        break;
+      case 'nudge':
+        this.noise(0.08, { vol: 0.25, freq: 180, q: 1, type: 'lowpass' });
+        break;
+      case 'gameOver':
+        [7, 4, 2, 0].forEach((k, i) => this.tone(this.note(k), 0.8, { type: 'triangle', vol: 0.12, when: i * 0.25 }));
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** A slow celestial pad: two detuned triangles a fifth apart, re-voiced every few seconds. */
+  music(time) {
+    if (!this.ctx || !this.enabled) return;
+    const bar = Math.floor(time / 6);
+    if (bar === this.lastBar) return;
+    this.lastBar = bar;
+    const roots = [0, 3, 5, 2];
+    const r = roots[bar % roots.length];
+    for (const [k, v] of [[r, 0.5], [r + 4, 0.35], [r + 7, 0.3]]) {
+      this.tone(this.note(k) / 2, 6.4, { type: 'triangle', vol: v * 0.5, attack: 1.8, dest: this.musicGain });
+    }
+  }
+}

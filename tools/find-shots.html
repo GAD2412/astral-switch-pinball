@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html><body><pre id="out">running</pre>
+<script type="module">
+// Serve the repository root and open tools/find-shots.html?seeds=1-30 in the screenshot browser.
+import { searchSeed } from './find-shots.mjs';
+const [a, b] = (new URLSearchParams(location.search).get('seeds') ?? '1-30').split('-').map(Number);
+const lines = [];
+for (let seed = a; seed <= b; seed++) lines.push(JSON.stringify(searchSeed(seed)));
+document.getElementById('out').textContent = lines.join('\n');
+</script>
+</body></html>
