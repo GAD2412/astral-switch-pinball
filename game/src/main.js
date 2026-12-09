@@ -13,7 +13,7 @@ import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
 import { GameSession, fmt, makeRng } from './rules/game-session.js';
 import { RecordsStore } from './rules/records-store.js';
-import { BUMPERS, KICKBACK, ORRERY_INSERT, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
+import { BUMPERS, KICKBACK, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
 
 const ROUTE_C = { solar: C.solar, lunar: C.lunar, deep: C.deep };
 /** Bumper identities: Mars a hot ember spark, Jupiter a broad banded double ring, Saturn pale gold. */
@@ -83,8 +83,10 @@ function present(cues, withSound = true) {
           // Level 1 of the hierarchy: local only, scaled by the real impact speed, one identity per planet.
           const k = Math.min(1, (c.speed ?? 400) / 900);
           const look = PLANET_HIT[b.planet];
-          effects.sparks(b.x, b.y, look.spark, Math.round(4 + 8 * k), 160 + 200 * k);
+          effects.sparks(b.x, b.y, look.spark, Math.round(6 + 12 * k), 180 + 240 * k);
+          effects.flare(b.x, b.y, look.ring, b.r + 40 + 34 * k, 0.2);
           effects.ring(b.x, b.y, look.ring, b.r + 14 + 18 * k, 0.3);
+          if (k > 0.6) effects.bang(1.4 * k);
           if (b.planet === 'jupiter') effects.ring(b.x, b.y, look.spark, b.r + 6, 0.22);
           if (c.v >= 750) effects.float(b.x, b.y - b.r - 10, `+${fmt(c.v)}`, look.ring);
         }
@@ -107,6 +109,36 @@ function present(cues, withSound = true) {
         }
         break;
       }
+      case 'flipperHit': {
+        // Ordinary: a quick spark where the flipper struck the ball; a hard strike adds light and a ring.
+        if (c.x === undefined || c.speed < 500) break;
+        const k = Math.min(1, c.speed / 2400);
+        effects.sparks(c.x, c.y, '#fff3d6', Math.round(3 + 7 * k), 140 + 220 * k);
+        if (k > 0.45) {
+          effects.flare(c.x, c.y, '#ffe9b0', 28 + 40 * k, 0.16);
+          effects.ring(c.x, c.y, '#fff3d6', 18 + 22 * k, 0.22);
+        }
+        break;
+      }
+      case 'sling':
+        if (c.x !== undefined) {
+          effects.sparks(c.x, c.y, C.solar, 7, 230);
+          effects.flare(c.x, c.y, C.solar, 46, 0.18);
+        }
+        break;
+      case 'standup':
+      case 'drop':
+        if (c.x !== undefined) {
+          effects.sparks(c.x, c.y, C.brassHi, 6, 190);
+          effects.flare(c.x, c.y, c.type === 'drop' ? C.rose : C.teal, 40, 0.2);
+        }
+        break;
+      case 'rampEnter':
+        if (c.x !== undefined) {
+          effects.flare(c.x, c.y - 10, c.id === 'telescopeMouth' ? C.teal : C.brassHi, 54, 0.26);
+          effects.ring(c.x, c.y - 6, '#ffffff', 30, 0.3);
+        }
+        break;
       case 'route': {
         const [x, y] = ROUTE_END[c.route];
         const col = ROUTE_C[c.route];
@@ -164,7 +196,11 @@ function present(cues, withSound = true) {
         } else if (c.name === 'multiball') {
           const [x, y] = RAMPS.lunar.cradle;
           for (let i = 0; i < 3; i++) effects.ring(x, y, C.lunar, 50 + i * 30, 0.6 + i * 0.25);
-          effects.sparks(x, y, C.lunar, 36, 360);
+          effects.flare(x, y, '#ffffff', 130, 0.45);
+          effects.flare(x, y, C.lunar, 200, 0.7);
+          effects.sparks(x, y, C.lunar, 48, 420);
+          // The release: light runs from the cradle down to the plunger lane where the third ball is served.
+          effects.beam([[x, y], [PLUNGER.x, 300], [PLUNGER.x, 560]], C.lunar, 0.9);
         } else if (c.name === 'radiant') {
           effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, C.solar, 120, 1);
           effects.sparks(ORRERY_INSERT.x, ORRERY_INSERT.y, C.solar, 30, 300);
@@ -260,6 +296,7 @@ function runScenario(name) {
   if (!sc) return false;
   session = new GameSession({ seed: sc.seed, practice: sc.practice ?? null });
   session.demo = true;
+  effects.rand = makeRng(sc.seed * 7 + 3);
   const bot = makeAutoplay(makeRng(sc.seed * 99));
   const steps = Math.round(sc.until * PHYSICS.hz);
   const tail = Math.round(0.6 * PHYSICS.hz);
@@ -275,9 +312,37 @@ function runScenario(name) {
   state = session.over ? 'over' : 'shot';
   time = session.time;
   draw();
+  // Review tooling (tools/record-clip.mjs): continue the same replay in small steps, one frame each.
+  // The frames are the engine's own state; nothing is composited.
+  window.__advance = (sec) => {
+    const n = Math.round(sec * PHYSICS.hz);
+    for (let i = 0; i < n && !session.over; i++) {
+      autoplayStep(session, bot, DT);
+      present(session.cues, false);
+      session.cues = [];
+    }
+    effects.update(sec, session.machine.world.balls);
+    time = session.time;
+    draw();
+    return session.time;
+  };
   window.__shotReady = true;
   return true;
 }
+
+/** ?shot=timeline&seed=N&until=T: the cue stream of a replay, for finding moments to review. */
+window.__timeline = (seed, until) => {
+  const s = new GameSession({ seed });
+  s.demo = true;
+  const b = makeAutoplay(makeRng(seed * 99));
+  const out = [];
+  for (let i = 0, n = Math.round(until * PHYSICS.hz); i < n && !s.over; i++) {
+    autoplayStep(s, b, DT);
+    for (const c of s.cues) out.push({ t: Math.round(s.time * 1000) / 1000, k: c.type, d: c.id ?? c.name ?? c.insert ?? c.where ?? c.route ?? c.tier ?? null, v: c.v ?? null, s: c.speed ?? null });
+    s.cues = [];
+  }
+  return out;
+};
 
 // Read-only handle for the runtime checks in tools/verify-runtime.mjs.
 window.__game = { state: () => state, session: () => session, audio: () => sound.ctx?.state ?? 'none', reducedMotion: () => effects.reduced };

@@ -14,6 +14,9 @@ export class Effects {
     this.rings = [];
     this.floats = [];
     this.beams = [];
+    this.flares = [];
+    /** Presentation randomness only; tools swap in a seeded source so a replay's frames repeat. */
+    this.rand = Math.random;
     this.trails = new Map();
     this.shake = 0;
     this.flash = null;
@@ -24,10 +27,16 @@ export class Effects {
     if (this.reduced) n = Math.ceil(n / 4);
     n = Math.min(n, MAX_PARTICLES - this.particles.length);
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const s = speed * (0.4 + Math.random() * 0.8);
-      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + Math.random() * 0.35, age: 0, color, size: 1.2 + Math.random() * 1.8 });
+      const a = this.rand() * Math.PI * 2;
+      const s = speed * (0.4 + this.rand() * 0.8);
+      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + this.rand() * 0.35, age: 0, color, size: 1.2 + this.rand() * 1.8 });
     }
+  }
+
+  /** A fast additive burst of light on the playfield where something was struck. */
+  flare(x, y, color, radius = 60, life = 0.22) {
+    if (this.flares.length >= 24) this.flares.shift();
+    this.flares.push({ x, y, color, radius, life: this.reduced ? life * 0.6 : life, age: 0 });
   }
 
   ring(x, y, color, radius = 40, life = 0.45) {
@@ -81,6 +90,8 @@ export class Effects {
     this.rings = this.rings.filter((r) => r.age < r.life);
     for (const f of this.floats) f.age += dt;
     this.floats = this.floats.filter((f) => f.age < f.life);
+    for (const f of this.flares) f.age += dt;
+    this.flares = this.flares.filter((f) => f.age < f.life);
     for (const b of this.beams) b.age += dt;
     this.beams = this.beams.filter((b) => b.age < b.life);
     this.shake = Math.max(0, this.shake - dt * 30);
@@ -101,6 +112,14 @@ export class Effects {
   }
 
   drawUnder(ctx) {
+    // Flares light the playfield itself, beneath the planets and the ball.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of this.flares) {
+      const k = f.age / f.life;
+      glow(ctx, f.x, f.y, f.radius * (0.55 + 0.6 * k), f.color, (1 - k) * (1 - k) * 1.1);
+    }
+    ctx.restore();
     for (const r of this.rings) {
       const k = r.age / r.life;
       ctx.strokeStyle = withAlpha(r.color, (1 - k) * 0.9);
@@ -142,10 +161,21 @@ export class Effects {
       ctx.fillStyle = f.color;
       ctx.strokeStyle = 'rgba(6,4,16,0.85)';
       ctx.lineWidth = 3;
-      ctx.font = font(f.big ? 16 : 12, '700');
-      const y = f.y - k * 26;
+      ctx.font = font(Math.round((f.big ? 16 : 12) * (1 + Math.max(0, 0.14 - f.age) * 3.2)), '700');
+      let y = f.y - k * 26;
+      // Keep labels off the shot inserts in front of the Orrery: they read above that band.
+      if (f.x > 160 && f.x < 380 && y > 405 && y < 520) y = 405 - (f.big ? 6 : 0);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
       ctx.textAlign = 'center';
+      if (f.big) {
+        const w = ctx.measureText(f.text).width + 18;
+        ctx.fillStyle = 'rgba(6,4,16,0.72)';
+        ctx.beginPath();
+        ctx.roundRect(Math.min(548 - w / 2, Math.max(12 + w / 2, f.x)) - w / 2, y - 17, w, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = f.color;
+        f.x = Math.min(548 - w / 2, Math.max(12 + w / 2, f.x));
+      }
       ctx.strokeText(f.text, f.x, y);
       ctx.fillText(f.text, f.x, y);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';

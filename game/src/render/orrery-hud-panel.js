@@ -5,6 +5,7 @@ import { BALLS_PER_GAME, fmt } from '../rules/game-session.js';
 import { MULTIPLIER_CAP } from '../rules/scoring.js';
 import { SWITCH } from '../table/table-layout.js';
 import { C, ROUTE_COLOR, brassGradient, font, glow, spacedText, withAlpha } from './palette.js';
+import { backglass } from './backglass-art.js';
 import { panelFrame } from './star-atlas-panel.js';
 
 export const HUD = { x: 962, y: 18, w: 300, h: 764 };
@@ -14,13 +15,13 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
   const cx = x + w / 2;
   ctx.save();
   panelFrame(ctx, x, y, w, h);
-  drawMarquee(ctx, session, x + 12, y + 12, w - 24, 196, time, records);
-  drawSwitchDial(ctx, session, cx, y + 316, 74, time);
+  drawMarquee(ctx, session, x + 12, y + 12, w - 24, 236, time, records);
+  drawSwitchDial(ctx, session, cx, y + 348, 66, time);
 
   // Next shot.
   const goal = guide.goal;
   const reward = guide.primary ? guide.shots[guide.primary].reward : 0;
-  const gy = y + 414;
+  const gy = y + 436;
   ctx.fillStyle = 'rgba(6,8,22,0.88)';
   ctx.strokeStyle = withAlpha(C.brass, 0.7);
   ctx.lineWidth = 1.5;
@@ -39,7 +40,7 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
   wrapText(ctx, reward ? `${goal.detail} · ${fmt(reward)}` : goal.detail, cx, gy + 72, w - 48, 15);
 
   // Multiplier and the running state, one line each.
-  const my = gy + 128;
+  const my = gy + 124;
   const syz = Math.max(1, session.syzygy.routes.length + (session.syzygy.left > 0 ? 1 : 0));
   const rad = session.radiant > 0 ? 2 : 1;
   const total = Math.min(MULTIPLIER_CAP, syz * rad);
@@ -87,31 +88,17 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
 /** The marquee: the backglass of the cabinet. Score, balls, and the latest event in large type. */
 function drawMarquee(ctx, session, x, y, w, h, time, records) {
   const cx = x + w / 2;
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, '#1d1230');
-  g.addColorStop(1, '#0a0716');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 10);
-  ctx.fill();
-  ctx.strokeStyle = brassGradient(ctx, x, y, x + w, y + h);
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  // Deco fan behind the score.
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
   ctx.clip();
-  for (let i = 0; i < 13; i++) {
-    const a = Math.PI + (i / 12) * Math.PI;
-    ctx.fillStyle = i % 2 ? 'rgba(201,164,92,0.07)' : 'rgba(255,200,120,0.03)';
-    ctx.beginPath();
-    ctx.moveTo(cx, y + 110);
-    ctx.arc(cx, y + 110, 170, a, a + Math.PI / 12);
-    ctx.closePath();
-    ctx.fill();
-  }
+  ctx.drawImage(backglass(w, h), x, y);
   ctx.restore();
+  ctx.strokeStyle = brassGradient(ctx, x, y, x + w, y + h);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.stroke();
   ctx.fillStyle = withAlpha(C.parchment, 0.62);
   ctx.font = font(10, '700');
   spacedText(ctx, session.practice ? 'PRACTICE · NOT RECORDED' : session.demo ? 'DEMO PLAY · NOT RECORDED' : 'SCORE', cx, y + 22, 3);
@@ -136,12 +123,6 @@ function drawMarquee(ctx, session, x, y, w, h, time, records) {
   ctx.font = font(12, '700');
   spacedText(ctx, `BALL ${Math.min(session.ballNumber, BALLS_PER_GAME)}   ×${session.bonusX}`, cx + 34, y + 86, 1.2);
   // The latest event, large; otherwise the best score.
-  ctx.strokeStyle = withAlpha(C.brass, 0.4);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x + 18, y + 102);
-  ctx.lineTo(x + w - 18, y + 102);
-  ctx.stroke();
   const c = session.callouts[session.callouts.length - 1];
   if (c) {
     const life = c.big ? 3.2 : 2.4;
@@ -156,22 +137,22 @@ function drawMarquee(ctx, session, x, y, w, h, time, records) {
     const width = ctx.measureText(c.text).width + c.text.length * 2;
     if (width > w - 24) size *= (w - 24) / width;
     ctx.font = font(Math.floor(size), '700');
-    spacedText(ctx, c.text, cx, y + 142, 2);
+    spacedText(ctx, c.text, cx, y + 196, 2);
     ctx.shadowBlur = 0;
     if (c.sub) {
       ctx.fillStyle = withAlpha(C.parchment, 0.92);
       ctx.font = font(12, '400');
-      wrapText(ctx, c.sub, cx, y + 168, w - 28, 14);
+      wrapText(ctx, c.sub, cx, y + 218, w - 28, 14);
     }
     ctx.globalAlpha = 1;
   } else {
     ctx.fillStyle = withAlpha(C.brassHi, 0.5);
     ctx.font = font(15, '700');
-    spacedText(ctx, 'THE LAST OBSERVATORY', cx, y + 142, 3);
+    spacedText(ctx, 'THE LAST OBSERVATORY', cx, y + 200, 3);
     if (records?.best) {
       ctx.fillStyle = withAlpha(C.parchment, 0.5);
       ctx.font = font(11, '400');
-      spacedText(ctx, `BEST ${fmt(records.best)}`, cx, y + 166, 1.5);
+      spacedText(ctx, `BEST ${fmt(records.best)}`, cx, y + 222, 1.5);
     }
   }
 }

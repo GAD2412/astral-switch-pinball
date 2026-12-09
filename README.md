@@ -30,7 +30,7 @@ the switch.
 
 ## Astral Flow: the table tells you what to shoot
 
-Every shot mouth carries a moulded arrow insert, and all of them are lit from one place,
+Every shot mouth carries an arrow insert set in a brass bezel (dark enamel when open, light when it matters), and all of them are lit from one place,
 `game/src/rules/shot-guidance.js`, which reads the game state and never writes it. The HUD's
 NEXT SHOT reads the same guide, so the table and the panel cannot disagree. Shape and motion carry
 the meaning, not colour alone:
@@ -140,8 +140,25 @@ and the chain at ×2 (seed 36); the Eclipse over the Sun with the super jackpot 
 the end of that same seed-12 game, where the attract player won the finale, on the results card.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
-jackpots, super jackpots, how far the finale got, each restored constellation with the gift it
-gave, the stored records, and the lifetime Observatory Atlas (kept in the browser, real games only).
+jackpots, super jackpots, how far the finale got, and each restored constellation with the gift it
+gave. It covers the table completely and is built only from that tally: the live Star Atlas starts
+counting the next sky after a finale, so showing it behind the card would contradict it. Real games
+add the stored records and the lifetime Observatory Atlas (kept in the browser); demo and practice
+games never write to either, and the card says so instead of showing empty panels.
+
+### V3.1 art and feel
+
+- The backglass (`game/src/render/backglass-art.js`) is original artwork painted in code: an
+  observatory on a horizon under a rising sun and a telescope beam, in a fanned Art Deco sky.
+- Rails and guides are shaded as lit cylinders (chrome and brass); every ramp stands on bolted
+  flange supports with saddle clamps; the drain is a recessed black mouth with a brass lip, and the
+  plunger lane has a ribbed floor, rising chevrons, a launch plate and a brass spring housing.
+- A cached glass layer adds the cabinet's depth: shadow falling in from the rails and a soft sheen.
+- Impacts now answer by size: a bumper, a flipper strike, a slingshot, a target or a ramp entrance
+  each flashes light on the playfield where it happened; multiball release lights the cradle and
+  runs a beam to the plunger lane. Ordinary hits stay local; only major events reach the whole table.
+- `node tools/record-clip.mjs <seed> <start> <seconds> <out>` steps a seeded demo replay one frame at
+  a time through the real engine and renders an mp4 and a contact sheet (review tooling only).
 
 This game was designed and written by an AI agent (Claude) for the make.fun bounty.
 

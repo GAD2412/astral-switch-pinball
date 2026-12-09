@@ -29,6 +29,7 @@ export class SceneRenderer {
     this.floor = paintFloor(scale);
     this.ramps = paintRamps(scale);
     this.backdrop = paintBackdrop(scale);
+    this.glass = paintGlass(scale);
     this.phase = null;
     this.lastTime = 0;
   }
@@ -164,6 +165,7 @@ export class SceneRenderer {
     drawSwitchPending(ctx, sw, time, still);
     if (sw.held) drawHeldBall(ctx, SWITCH.x, SWITCH.y, sw.held.r, ROUTE_COLOR[sw.route], time);
     drawEventRim(ctx, session, time, still);
+    ctx.drawImage(this.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);
     effects.drawOver(ctx);
     effects.drawFloats(ctx);
@@ -449,6 +451,26 @@ function drawPlunger(ctx, p) {
     ctx.lineTo(x + (i % 2 ? 7 : -7), yy);
   }
   ctx.stroke();
+  // The housing the spring sits in: a brass sleeve with a collar and a ribbed cap.
+  const hg = ctx.createLinearGradient(x - 11, 0, x + 11, 0);
+  hg.addColorStop(0, '#3e2a0c');
+  hg.addColorStop(0.3, '#ffeeb4');
+  hg.addColorStop(0.6, '#b8893a');
+  hg.addColorStop(1, '#3e2a0c');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.roundRect(x - 11, TABLE_H - 30, 22, 30, 3);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.lineWidth = 1;
+  for (let yy = TABLE_H - 24; yy < TABLE_H; yy += 5) {
+    ctx.beginPath();
+    ctx.moveTo(x - 11, yy);
+    ctx.lineTo(x + 11, yy);
+    ctx.stroke();
+  }
+  ctx.fillStyle = C.brassHi;
+  ctx.fillRect(x - 12, TABLE_H - 33, 24, 4);
   // Force gauge beside the lane.
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.fillRect(x - 15, TABLE_H - 130, 4, 122);
@@ -467,6 +489,51 @@ function brassArm(ctx, y) {
   g.addColorStop(0, C.brassHi);
   g.addColorStop(1, C.brassLo);
   return g;
+}
+
+/**
+ * The glass and the cabinet's depth, painted once and laid over the whole play: shadow falling in
+ * from the rails and the dome, and a soft diagonal sheen of the glass. It stays above the art and
+ * below the effects, so lit things still shine through it.
+ */
+function paintGlass(scale) {
+  const cv = makeCanvas(Math.round(TABLE_W * scale), Math.round(TABLE_H * scale));
+  const ctx = cv.getContext('2d');
+  ctx.scale(scale, scale);
+  const l = ctx.createLinearGradient(0, 0, 36, 0);
+  l.addColorStop(0, 'rgba(2,2,8,0.42)');
+  l.addColorStop(1, 'rgba(2,2,8,0)');
+  ctx.fillStyle = l;
+  ctx.fillRect(0, 0, 36, TABLE_H);
+  const r = ctx.createLinearGradient(TABLE_W, 0, TABLE_W - 36, 0);
+  r.addColorStop(0, 'rgba(2,2,8,0.42)');
+  r.addColorStop(1, 'rgba(2,2,8,0)');
+  ctx.fillStyle = r;
+  ctx.fillRect(TABLE_W - 36, 0, 36, TABLE_H);
+  const t = ctx.createLinearGradient(0, 0, 0, 60);
+  t.addColorStop(0, 'rgba(2,2,8,0.5)');
+  t.addColorStop(1, 'rgba(2,2,8,0)');
+  ctx.fillStyle = t;
+  ctx.fillRect(0, 0, TABLE_W, 60);
+  const b = ctx.createLinearGradient(0, TABLE_H, 0, TABLE_H - 40);
+  b.addColorStop(0, 'rgba(2,2,8,0.55)');
+  b.addColorStop(1, 'rgba(2,2,8,0)');
+  ctx.fillStyle = b;
+  ctx.fillRect(0, TABLE_H - 40, TABLE_W, 40);
+  // Glass sheen: two soft diagonal bands.
+  ctx.save();
+  ctx.translate(TABLE_W / 2, TABLE_H / 2);
+  ctx.rotate(-0.62);
+  for (const [off, wd, a] of [[-190, 70, 0.05], [-90, 26, 0.035]]) {
+    const sg = ctx.createLinearGradient(off - wd, 0, off + wd, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)');
+    sg.addColorStop(0.5, `rgba(255,255,255,${a})`);
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(off - wd, -TABLE_H, wd * 2, TABLE_H * 2);
+  }
+  ctx.restore();
+  return cv;
 }
 
 function paintBackdrop(scale) {

@@ -89,7 +89,7 @@ export class GameSession {
     this.lastShot = new Map();
     this.highlight = null;
     /** What this game achieved, for the results card and the Atlas records (read only by the HUD). */
-    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0 };
+    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0, skies: 0 };
     this.startBall();
     if (this.practice) this.applyPractice(this.practice);
   }
@@ -267,7 +267,7 @@ export class GameSession {
         this.onHit(e);
         break;
       case 'flipperHit':
-        this.cue('flipperHit', { speed: e.speed });
+        this.cue('flipperHit', { speed: e.speed, x: e.ball.x, y: e.ball.y, side: e.id === 'flipperL' ? 'left' : 'right' });
         break;
       case 'rail':
         this.cue('rail', { speed: e.speed, layer: e.layer });
@@ -316,7 +316,7 @@ export class GameSession {
     if (e.kind === 'sling') {
       if (!e.kicked) return;
       this.add(SCORE.sling);
-      this.cue('sling', { id: e.id });
+      this.cue('sling', { id: e.id, x: e.ball.x, y: e.ball.y });
       return;
     }
     if (e.kind === 'drop') {
@@ -325,14 +325,14 @@ export class GameSession {
       wall.enabled = false;
       this.stats.targets += 1;
       this.add(SCORE.drop);
-      this.cue('drop', { id: e.id });
+      this.cue('drop', { id: e.id, x: e.ball.x, y: e.ball.y });
       if (m.dropsDown() === m.drops.length) this.onCometBank();
       return;
     }
     if (e.kind === 'standup') {
       if (e.speed < 90) return;
       this.stats.targets += 1;
-      this.cue('standup', { id: e.id });
+      this.cue('standup', { id: e.id, x: e.ball.x, y: e.ball.y, speed: e.speed });
       if (e.id === 'alignBack' || e.id === 'alignFwd') {
         if (this.finale && this.finale.phase !== 'align') {
           this.add(SCORE.compassWrong);
@@ -434,7 +434,7 @@ export class GameSession {
     }
     if (e.id === 'orreryMouth' || e.id === 'telescopeMouth') {
       e.ball.life = 'ramp';
-      this.cue('rampEnter');
+      this.cue('rampEnter', { id: e.id, x: e.ball.x, y: e.ball.y });
     } else if (e.id === 'solarExit') {
       e.ball.life = 'playfield';
       this.onRoute('solar');
@@ -706,6 +706,7 @@ export class GameSession {
       this.say('THE SKY IS RESTORED', fmt(v), '#fff3c9', true);
       this.cue('event', { name: 'finaleWon' });
       this.tally.finale = 5;
+      this.tally.skies += 1;
     }
   }
 

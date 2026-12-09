@@ -57,6 +57,7 @@ export function paintFloor(scale = 1) {
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   paintApron(ctx);
+  paintDrain(ctx);
   paintOrreryBase(ctx);
   paintLanes(ctx);
   paintInsertBases(ctx);
@@ -116,6 +117,35 @@ function paintInsertBases(ctx) {
   }
 }
 
+const TUBE = {
+  chrome: [[0, '#454a5a'], [0.22, '#ffffff'], [0.42, '#c7ccda'], [0.7, '#737a8c'], [1, '#2c3040']],
+  brass: [[0, '#5e4116'], [0.25, '#ffeeb4'], [0.45, '#d9b25e'], [0.75, '#8a6424'], [1, '#3e2a0c']],
+};
+
+/** A rail or guide as a lit cylinder: contact shadow, dark seat, a shaded barrel and a specular line. */
+function tube(ctx, w, kind, r) {
+  const dx = w.bx - w.ax;
+  const dy = w.by - w.ay;
+  const l = Math.hypot(dx, dy) || 1;
+  const nx = -dy / l;
+  const ny = dx / l;
+  const mx = (w.ax + w.bx) / 2;
+  const my = (w.ay + w.by) / 2;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.translate(2, 3);
+  capsule(ctx, w, 'rgba(0,0,0,0.42)', r * 2 + 2);
+  ctx.restore();
+  capsule(ctx, w, '#06060c', r * 2 + 2.5);
+  const g = ctx.createLinearGradient(mx - nx * r, my - ny * r, mx + nx * r, my + ny * r);
+  for (const [t, c] of TUBE[kind]) g.addColorStop(t, c);
+  capsule(ctx, w, g, r * 2);
+  ctx.save();
+  ctx.translate(-nx * r * 0.38, -ny * r * 0.38);
+  capsule(ctx, w, 'rgba(255,255,255,0.9)', Math.max(0.8, r * 0.28));
+  ctx.restore();
+}
+
 function capsule(ctx, w, color, width) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
@@ -149,18 +179,14 @@ function paintWalls(ctx) {
     switch (w.art) {
       case 'side':
       case 'apron':
-        capsule(ctx, w, '#1a0f06', w.r * 2 + 6);
-        capsule(ctx, w, brassGradient(ctx, w.ax - 6, 0, w.ax + 6, 0), w.r * 2);
+        tube(ctx, w, 'brass', w.r);
         break;
       case 'laneWall':
       case 'laneGuide':
-        capsule(ctx, w, '#0a0a12', w.r * 2 + 3);
-        capsule(ctx, w, '#c9ced8', w.r * 2 - 1);
-        capsule(ctx, w, withAlpha('#ffffff', 0.85), 1.2);
+        tube(ctx, w, 'chrome', Math.max(2.2, w.r));
         break;
       case 'structure':
-        capsule(ctx, w, '#1a0f06', w.r * 2 + 4);
-        capsule(ctx, w, C.brass, w.r * 2);
+        tube(ctx, w, 'brass', w.r);
         break;
       case 'slingBody':
       case 'slingRubber':
@@ -312,6 +338,52 @@ export function drawSlingRubbers(ctx, since) {
   }
 }
 
+/**
+ * The drain: a recessed black mouth under the flippers with a bevelled brass lip, a row of dim
+ * warning chevrons and the outlane gutters; reads as a hole in the playfield, not a gap in the art.
+ */
+function paintDrain(ctx) {
+  ctx.save();
+  const cx = 264;
+  const top = 722;
+  const hole = ctx.createRadialGradient(cx, TABLE_H + 10, 4, cx, TABLE_H + 10, 110);
+  hole.addColorStop(0, '#000000');
+  hole.addColorStop(0.7, '#05030a');
+  hole.addColorStop(1, 'rgba(5,3,10,0)');
+  ctx.fillStyle = hole;
+  ctx.beginPath();
+  ctx.moveTo(cx - 118, TABLE_H + 10);
+  ctx.quadraticCurveTo(cx - 70, top + 20, cx - 20, top + 24);
+  ctx.lineTo(cx + 20, top + 24);
+  ctx.quadraticCurveTo(cx + 70, top + 20, cx + 118, TABLE_H + 10);
+  ctx.closePath();
+  ctx.fill();
+  // The bevelled brass lip.
+  ctx.lineCap = 'round';
+  for (const [w, c] of [[6, 'rgba(0,0,0,0.7)'], [3.4, C.brassLo], [1.6, C.brassHi]]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(cx - 108, TABLE_H);
+    ctx.quadraticCurveTo(cx - 66, top + 24, cx - 18, top + 28);
+    ctx.moveTo(cx + 108, TABLE_H);
+    ctx.quadraticCurveTo(cx + 66, top + 24, cx + 18, top + 28);
+    ctx.stroke();
+  }
+  // Warning chevrons pointing down into it.
+  for (let i = 0; i < 3; i++) {
+    const y = 748 + i * 9;
+    ctx.strokeStyle = withAlpha('#c05a3c', 0.65 - i * 0.12);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, y - 3);
+    ctx.lineTo(cx, y + 3);
+    ctx.lineTo(cx + 8, y - 3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function paintPlungerLane(ctx) {
   ctx.save();
   const g = ctx.createLinearGradient(PLUNGER.laneLeft, 0, PLUNGER.laneRight, 0);
@@ -320,13 +392,36 @@ function paintPlungerLane(ctx) {
   g.addColorStop(1, '#05070f');
   ctx.fillStyle = g;
   ctx.fillRect(PLUNGER.laneLeft + 2, 270, PLUNGER.laneRight - PLUNGER.laneLeft - 4, TABLE_H - 270);
-  ctx.fillStyle = withAlpha(C.brassHi, 0.5);
-  ctx.font = font(9);
-  for (let i = 0; i < 6; i++) {
+  // Ribbed lane floor and rising chevrons: the way the ball goes.
+  ctx.strokeStyle = 'rgba(255,230,170,0.09)';
+  ctx.lineWidth = 1;
+  for (let y = 290; y < TABLE_H - 20; y += 9) {
     ctx.beginPath();
-    ctx.arc(PLUNGER.x, 700 - i * 60, 3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(PLUNGER.laneLeft + 4, y);
+    ctx.lineTo(PLUNGER.laneRight - 4, y);
+    ctx.stroke();
   }
+  for (let i = 0; i < 5; i++) {
+    const y = 690 - i * 70;
+    ctx.strokeStyle = withAlpha(C.brassHi, 0.55 - i * 0.07);
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(PLUNGER.x - 9, y + 5);
+    ctx.lineTo(PLUNGER.x, y - 4);
+    ctx.lineTo(PLUNGER.x + 9, y + 5);
+    ctx.stroke();
+  }
+  // A brass launch plate at the foot of the lane.
+  ctx.fillStyle = '#120a22';
+  ctx.strokeStyle = C.brass;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(PLUNGER.laneLeft + 4, 600, PLUNGER.laneRight - PLUNGER.laneLeft - 8, 18, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = C.brassHi;
+  star(ctx, PLUNGER.x, 609, 5, 5, 0.45);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -370,27 +465,56 @@ export function paintRamps(scale = 1) {
     ctx.stroke();
     ctx.restore();
   };
+  /**
+   * Supports: a bolted brass flange on the playfield, a shaded post and a saddle clamp that cradles
+   * the rail, so each ramp visibly stands on something.
+   */
   const columns = (line, step, skipStart = 0) => {
     for (const p of along(line, step).slice(skipStart)) {
       const fx = p.x + RAMP_LIFT.x;
       const fy = p.y + RAMP_LIFT.y;
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.beginPath();
-      ctx.ellipse(fx + 2, fy + 2, 5, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(fx + 3, fy + 3, 8, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      const g = ctx.createLinearGradient(fx - 3, 0, fx + 3, 0);
-      g.addColorStop(0, '#5e4116');
-      g.addColorStop(0.5, '#f6dc9a');
-      g.addColorStop(1, '#5e4116');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 4;
+      const fl = ctx.createRadialGradient(fx - 2, fy - 2, 1, fx, fy, 7);
+      fl.addColorStop(0, C.brassHi);
+      fl.addColorStop(1, C.brassLo);
+      ctx.fillStyle = fl;
       ctx.beginPath();
-      ctx.moveTo(fx, fy);
+      ctx.ellipse(fx, fy, 7, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      for (const k of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(fx + k * 4.3, fy, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const g = ctx.createLinearGradient(fx - 3.5, 0, fx + 3.5, 0);
+      g.addColorStop(0, '#4d340f');
+      g.addColorStop(0.35, '#fff0bb');
+      g.addColorStop(0.7, '#b8893a');
+      g.addColorStop(1, '#4d340f');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - 1);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
-      ctx.fillStyle = C.brassLo;
+      ctx.lineCap = 'round';
+      // The saddle where the post meets the rail.
+      ctx.fillStyle = '#1b1208';
       ctx.beginPath();
-      ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+      ctx.roundRect(p.x - 6, p.y - 3.5, 12, 7, 2);
+      ctx.fill();
+      ctx.fillStyle = C.brassHi;
+      ctx.beginPath();
+      ctx.roundRect(p.x - 5, p.y - 2.5, 10, 5, 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(40,24,6,0.8)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.1, 0, Math.PI * 2);
       ctx.fill();
     }
   };
@@ -769,80 +893,170 @@ export function drawDropTarget(ctx, t, up, since) {
  * chasing chevrons for combo and mission, a crescent for a lock, a starburst for a jackpot and a
  * double counter-turning burst for a super jackpot. `primary` adds the halo and the reward plate.
  */
-/** Inserts are drawn larger than their anchor spacing suggests: big enough to read in a thumbnail. */
-const INSERT_SCALE = 1.4;
+/** The arrow insets in the playfield: a lens of enamel in a brass bezel, not a drawing on top of the glass. */
+const INSERT_SCALE = 1.12;
+const PRIMARY_SCALE = 1.3;
+
+/** Engraved chevron line (a groove: dark cut with a light lower lip), used on the unlit lens. */
+function engravedChevron(ctx, y, w) {
+  for (const [dy, c] of [[1, 'rgba(255,236,190,0.22)'], [0, 'rgba(0,0,0,0.7)']]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-w, y + dy + w * 0.55);
+    ctx.lineTo(0, y + dy - w * 0.35);
+    ctx.lineTo(w, y + dy + w * 0.55);
+    ctx.stroke();
+  }
+}
+
+function brassBezel(ctx, hotRim) {
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.lineWidth = 8;
+  ctx.stroke();
+  const g = ctx.createLinearGradient(-14, -34, 14, 30);
+  g.addColorStop(0, C.brassHi);
+  g.addColorStop(0.5, C.brassLo);
+  g.addColorStop(1, C.brass);
+  ctx.strokeStyle = g;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = hotRim ? 'rgba(255,248,226,0.95)' : 'rgba(255,236,190,0.45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/** A round brass medallion at the arrow's tail for the symbol (star, crescent, burst). */
+function medallion(ctx, y, r, lit, col) {
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath();
+  ctx.arc(1.5, y + 2, r + 3, 0, Math.PI * 2);
+  ctx.fill();
+  const g = ctx.createLinearGradient(-r, y - r, r, y + r);
+  g.addColorStop(0, C.brassHi);
+  g.addColorStop(0.5, C.brassLo);
+  g.addColorStop(1, C.brass);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, y, r + 3, 0, Math.PI * 2);
+  ctx.fill();
+  const e = ctx.createRadialGradient(0, y - r * 0.3, 1, 0, y, r);
+  e.addColorStop(0, lit ? withAlpha(col, 0.95) : '#2a2c52');
+  e.addColorStop(1, lit ? withAlpha(col, 0.55) : '#0d0f26');
+  ctx.fillStyle = e;
+  ctx.beginPath();
+  ctx.arc(0, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
 
 export function drawGuideInsert(ctx, ins, color, g, primary, time, still = false) {
   const st = g.state;
   if (st === 'off') return;
   const hot = st === 'mission' || st === 'lock' || st === 'jackpot' || st === 'super';
-  const col = st === 'jackpot' || st === 'super' ? '#ffd65a' : st === 'lock' ? C.lunar : st === 'combo' ? '#fff3d6' : color;
-  const pulse = still ? 1 : 0.75 + 0.25 * Math.sin(time * 7);
+  const lit = hot || st === 'combo' || st === 'done';
+  const col = st === 'jackpot' || st === 'super' ? '#ffd65a' : st === 'lock' ? C.lunar : st === 'combo' ? '#fff0cf' : color;
+  const pulse = still ? 1 : 0.8 + 0.2 * Math.sin(time * 7);
+  const sc = primary ? PRIMARY_SCALE : INSERT_SCALE;
   ctx.save();
   ctx.translate(ins.x, ins.y);
   ctx.rotate(ins.angle + Math.PI / 2);
-  ctx.scale(INSERT_SCALE, INSERT_SCALE);
-  // The unlit lens: dark tinted plastic with a brass edge, so every shot mouth reads as a shot.
-  arrowPath(ctx, 1.2);
-  ctx.fillStyle = withAlpha(color, hot ? 0.55 * pulse + 0.3 : st === 'available' || st === 'combo' ? 0.38 : 0.2);
+  ctx.scale(sc, sc);
+
+  // Light bleeding into the playfield around a lit insert; the primary shot is the brightest thing here.
+  if (hot || primary) {
+    ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, 0, -2, primary ? 54 : 30, col, (primary ? 0.85 : 0.4) * pulse);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // Seat shadow, bezel, then the lens.
+  arrowPath(ctx, 1);
+  ctx.save();
+  ctx.translate(1.5, 2.5);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.fill();
-  ctx.strokeStyle = withAlpha(C.brass, 0.55);
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  if (primary || hot) glow(ctx, 0, -14, primary ? 46 : 34, col, (primary ? 0.75 : 0.5) * pulse);
-  if (st === 'done') {
-    ctx.fillStyle = withAlpha(col, 0.9);
-    star(ctx, 0, -10, 8, 5, 0.45);
-    ctx.fill();
+  ctx.restore();
+  arrowPath(ctx, 1);
+  ctx.fillStyle = '#0b0d24';
+  ctx.fill();
+  brassBezel(ctx, primary);
+  arrowPath(ctx, 1);
+  ctx.save();
+  ctx.clip();
+  if (lit) {
+    const k = st === 'done' ? 0.38 : st === 'combo' ? 0.7 : 1;
+    const lens = ctx.createLinearGradient(0, -34, 0, 26);
+    lens.addColorStop(0, withAlpha('#ffffff', 0.95 * k * pulse));
+    lens.addColorStop(0.25, withAlpha(col, 0.95 * k));
+    lens.addColorStop(1, withAlpha(col, 0.45 * k));
+    ctx.fillStyle = lens;
+    ctx.fillRect(-16, -36, 32, 64);
+  } else {
+    // Available: enamel in the shot's own colour, dark until the shot matters.
+    const lens = ctx.createLinearGradient(0, -34, 0, 26);
+    lens.addColorStop(0, withAlpha(color, 0.5));
+    lens.addColorStop(1, withAlpha(color, 0.16));
+    ctx.fillStyle = lens;
+    ctx.fillRect(-16, -36, 32, 64);
   }
-  if (st === 'combo' || hot) {
-    // Three chevrons chase toward the shot mouth.
-    for (let k = 0; k < 3; k++) {
-      const phase = still ? 1 : (((time * (hot ? 3.2 : 4.5) - k / 3) % 1) + 1) % 1;
-      const a = still ? 0.9 : 0.25 + 0.75 * (1 - phase);
-      ctx.fillStyle = withAlpha(col, a);
-      chevron(ctx, 0, 8 - k * 15, hot ? 13 : 9);
+  // Chevrons: engraved grooves; when lit they fill with light and sweep toward the mouth.
+  for (let k = 0; k < 3; k++) {
+    const y = 6 - k * 14;
+    if (!(st === 'combo' || hot)) {
+      engravedChevron(ctx, y, 8);
+      continue;
     }
-  }
-  if (st === 'lock') {
-    ctx.fillStyle = withAlpha('#eaf6ff', 0.95);
+    const phase = still ? 1 : (((time * (hot ? 3.2 : 4.5) - k / 3) % 1) + 1) % 1;
+    const a = still ? (k === 0 ? 1 : 0.8) : 0.3 + 0.7 * (1 - phase);
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.arc(0, 18, 8, 0, Math.PI * 2);
-    ctx.arc(3.5, 15.5, 7, 0, Math.PI * 2, true);
-    ctx.fill('evenodd');
+    ctx.moveTo(-8, y + 5);
+    ctx.lineTo(0, y - 3);
+    ctx.lineTo(8, y + 5);
+    ctx.stroke();
+    ctx.strokeStyle = withAlpha(hot ? '#fffdf2' : '#ffffff', a);
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
   }
-  if (st === 'jackpot' || st === 'super') {
-    const spin = still ? 0 : time * 1.6;
+  ctx.restore();
+
+  // The symbol medallion at the tail: done = star, lock = crescent, jackpot/super = burst.
+  if (st === 'done' || st === 'lock' || st === 'jackpot' || st === 'super' || (st === 'mission' && !g.reward)) {
+    const y = 20;
+    medallion(ctx, y, 8.5, true, st === 'lock' ? '#5a8fc9' : st === 'done' ? '#c98a1a' : st === 'mission' ? col : '#e0900f');
     ctx.save();
-    ctx.translate(0, 18);
-    ctx.rotate(spin);
-    ctx.fillStyle = withAlpha('#ffe9a0', 0.95);
-    star(ctx, 0, 0, st === 'super' ? 13 : 11, 8, 0.42);
-    ctx.fill();
-    if (st === 'super') {
-      ctx.rotate(-2 * spin + 0.2);
-      ctx.fillStyle = withAlpha('#ff8fb1', 0.85);
-      star(ctx, 0, 0, 8, 8, 0.5);
-      ctx.fill();
-      ctx.strokeStyle = withAlpha('#ffe9a0', 0.8);
-      ctx.lineWidth = 1.5;
+    ctx.translate(0, y);
+    if (st === 'lock') {
+      ctx.fillStyle = '#eaf6ff';
       ctx.beginPath();
-      ctx.arc(0, 0, 16, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.arc(2.6, -1.8, 5.2, 0, Math.PI * 2, true);
+      ctx.fill('evenodd');
+    } else if (st === 'jackpot' || st === 'super') {
+      ctx.rotate(still ? 0 : time * 1.6);
+      ctx.fillStyle = '#fffbe2';
+      star(ctx, 0, 0, st === 'super' ? 9 : 8, 8, 0.4);
+      ctx.fill();
+      if (st === 'super') {
+        ctx.rotate(still ? 0.4 : -2 * time * 1.6 + 0.4);
+        ctx.fillStyle = '#ff7aa6';
+        star(ctx, 0, 0, 5.5, 8, 0.5);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#fff6d2';
+      star(ctx, 0, 0, 6.5, 5, 0.45);
+      ctx.fill();
     }
     ctx.restore();
   }
-  if (st === 'mission' && !g.reward) {
-    ctx.fillStyle = withAlpha(col, 0.95);
-    star(ctx, 0, 18, 6, 4, 0.4);
-    ctx.fill();
-  }
   if (primary && !still) {
-    const r = 18 + ((time * 26) % 22);
-    ctx.strokeStyle = withAlpha(col, 0.6 * (1 - (r - 18) / 22));
+    const r = 22 + ((time * 26) % 22);
+    ctx.strokeStyle = withAlpha(col, 0.65 * (1 - (r - 22) / 22));
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, -8, r, 0, Math.PI * 2);
+    ctx.arc(0, -6, r, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.restore();
