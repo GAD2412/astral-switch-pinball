@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![The Phoenix Jackpot: the bird of flame rising off the observatory table, inside its cabinet](screenshots/1-cover.jpg)
+![Twin Moon Multiball: two crescent moons over the table, three balls in play and a jackpot scoring](screenshots/1-cover.jpg)
 
 ## The idea: you steer the ball's route
 
@@ -164,9 +164,9 @@ the same flipper and plunger inputs a person does), replayed from its seed with 
 captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
 NOT RECORDED** because those games never reach the high-score table.
 
-The four frames: the Phoenix Jackpot (seed 4); a ball in the Meridian cradle asking STABILIZE or
-SURGE (seed 13); Twin Moon Multiball with three balls out and a jackpot scoring (seed 5); and the
-in-game Codex. `?shot=summary` shows the results card of a long game (seed 15).
+The four frames: Twin Moon Multiball with a jackpot scoring (seed 5); the Phoenix Jackpot
+(seed 4); totality in the Eclipse mode (seed 76); and the results card of a long game (seed 15).
+`?shot=wizard` shows Wizard Mode, `?shot=gate` the Meridian choice and `?shot=codex` the handbook.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
 jackpots, super jackpots, how far the finale got, and each restored constellation with the gift it
@@ -203,10 +203,10 @@ Presentation only (`game/src/render/set-pieces.js` picks the show, `shows/` play
 
 | Event | What happens |
 |---|---|
-| Jackpot | brass astral coins burst from the shot that paid, tumble, bounce and cast shadows |
+| Jackpot | cut star-crystals burst from the shot that paid, trailing dust; they tumble, bounce and light the boards under them |
 | Super jackpot | a meteor shower crosses the observatory and leaves craters on the playfield |
 | Phoenix jackpot | the Art Deco phoenix climbs out of the orrery, banks round the room beating its wings, sheds drifting feathers and a trail of fire, and leaves through the dome |
-| Multiball | two cratered moons lift from the Moon Cradle, wheel round each other and part toward the ramps |
+| Multiball | two silver crescent moons in orbit rings lift from the Moon Cradle, wheel round each other and part toward the ramps |
 | Solar Phoenix (Radiant) | a sun rises over the far end with looping prominences; daybreak travels down the table and the planets' shadows swing |
 | Constellation restored | motes gather into stars, the lines draw, and the figure flies to its plate in the Star Atlas |
 | Syzygy | sun, moon and ringed planet leave their own routes and stand in one line |
@@ -214,7 +214,7 @@ Presentation only (`game/src/render/set-pieces.js` picks the show, `shows/` play
 | Wizard mode | the dome opens, a brass armillary rises and turns, the five figures circle it |
 | Finale won | the five figures rise into the open dome and gold leaf falls |
 
-One show holds the stage and one more can wait; a jackpot's coins spill beside it. Floor art is under
+One show holds the stage and one more can wait; a jackpot's crystals burst beside it. Floor art is under
 the balls, and everything above the playfield is cut away round every ball. Reduced motion holds each
 show at its most telling pose.
 

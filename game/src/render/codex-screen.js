@@ -187,7 +187,7 @@ function skyPlate(ctx) {
   panel(ctx, 640, 540, 600, 172, '#ff8fb1');
   heading(ctx, 'EVENTS', 658, 570, 20, '#ff8fb1');
   line(ctx, `TWIN MOON MULTIBALL · jackpots ${fmt(SCORE.jackpot)} on both ramps and the cradle`, 658, 596, 14, C.lunar);
-  line(ctx, `RADIANT · ${RADIANT_TIME} s of ×2, Telescope pays the Phoenix ${fmt(SCORE.phoenixJackpot)}`, 658, 620, 14, C.solar);
+  line(ctx, `RADIANT · ${RADIANT_TIME} s of ×2, Telescope pays the Phoenix ${fmt(SCORE.phoenixJackpot)} ×2`, 658, 620, 14, C.solar);
   line(ctx, `ECLIPSE · ${ECLIPSE_TIME} s to loop DEEP for ${fmt(SCORE.eclipseSuper)}`, 658, 644, 14, '#ff8fb1');
   line(ctx, `SKILL SHOT · Orrery Ramp within ${SKILL_SHOT_TIME} s of the plunge: ${fmt(SCORE.skillShot)}`, 658, 668, 14);
   line(ctx, `${FINALE.name} · restore all ${CONSTELLATIONS.length}, open the dome: ${fmt(SCORE.finale)}`, 658, 692, 14, '#fff3c9');

@@ -10,7 +10,7 @@ import { constellationFlight } from './shows/constellation-flight.js';
 import { eclipsePass } from './shows/eclipse-pass.js';
 import { lampWave } from './shows/lamp-wave.js';
 import { phoenixFlight } from './shows/phoenix-flight.js';
-import { ascension, coins, meteors } from './shows/rewards.js';
+import { ascension, crystals, meteors } from './shows/rewards.js';
 import { clamp01, easeOut } from './shows/stage-props.js';
 import { sunrise } from './shows/sunrise.js';
 import { syzygyLine } from './shows/syzygy-line.js';
@@ -18,7 +18,7 @@ import { twinMoons } from './shows/twin-moons.js';
 import { wizardDome } from './shows/wizard-dome.js';
 
 export const SHOWS = {
-  jackpot: coins,
+  jackpot: crystals,
   constellation: constellationFlight,
   phoenix: phoenixFlight,
   multiball: twinMoons,

@@ -19,15 +19,15 @@
 //   - A shot repeated within REPEAT_WINDOW scores half, and bumpers stop paying after 40 hits a ball.
 
 import { CONSTELLATIONS, ConstellationProgress } from './constellations.js';
-import { Meridian } from './meridian.js';
-import { multiballRules } from './multiball.js';
 import { eventRules } from './eclipse-and-finale.js';
-import { ballRules } from './ball-lifecycle.js';
+import { Meridian } from './meridian.js';
+import { TableMachine } from '../table/table-machine.js';
+import { multiballRules } from './multiball.js';
 import { ComboCounter, SyzygyChain } from './syzygy-combos.js';
+import { ballRules } from './ball-lifecycle.js';
 import { REPEAT_WINDOW, SCORE, cappedMultiplier } from './scoring.js';
 import { goalRules } from './next-goal.js';
 import { BALL_SEARCH, COMPASS, RADIANT_TIME, SHOT_LABEL, fmt, routeColor, setTimeoutFree, stepsTo } from './session-shared.js';
-import { TableMachine } from '../table/table-machine.js';
 import { PLUNGER } from '../table/table-layout.js';
 
 /** Small deterministic RNG (mulberry32) so a seed replays the same compass order and callouts. */

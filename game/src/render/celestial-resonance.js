@@ -145,7 +145,7 @@ export class Resonance {
     if (!found) return;
     const next = { ...found, ...PIECES[found.kind], age: 0 };
     const now = this.piece;
-    // Coins are a side show: they spill while a bigger moment keeps the stage.
+    // Crystals are a side show: they burst while a bigger moment keeps the stage.
     if (next.kind === 'jackpot' && now && now.kind !== 'jackpot') {
       this.spill = next;
       return;

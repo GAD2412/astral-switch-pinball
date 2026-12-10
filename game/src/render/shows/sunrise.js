@@ -41,9 +41,33 @@ export const sunrise = {
   room(ctx, { age, a, still }, view) {
     const up = ease(age / 1.5);
     const [x, y, px] = view.at(SUN[0], SUN[1] + 40, up * 150 - 40);
-    const r = (68 + 40 * up) * px;
+    const r = (46 + 26 * up) * px;
     ctx.globalCompositeOperation = 'lighter';
-    glow(ctx, x, y, r * 2, '#ff9a2a', 0.5 * a);
+    glow(ctx, x, y, r * 2.6, '#ff9a2a', 0.5 * a);
+    // A brass sunburst behind the disc: long and short rays turning slowly, ringed like an astrolabe.
+    const turn = still ? 0 : age * 0.3;
+    for (let i = 0; i < 32; i++) {
+      const at = (i / 32) * TAU + turn;
+      const long = i % 2 === 0;
+      const reach = r * (long ? 2.55 : 1.85) * (0.5 + 0.5 * up);
+      const wide = long ? 0.07 : 0.045;
+      const ray = ctx.createLinearGradient(x + Math.cos(at) * r, y + Math.sin(at) * r, x + Math.cos(at) * reach, y + Math.sin(at) * reach);
+      ray.addColorStop(0, withAlpha('#fff2b8', 0.95 * a));
+      ray.addColorStop(1, withAlpha('#ff7a1c', 0));
+      ctx.fillStyle = ray;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(at - wide) * r, y + Math.sin(at - wide) * r);
+      ctx.lineTo(x + Math.cos(at) * reach, y + Math.sin(at) * reach);
+      ctx.lineTo(x + Math.cos(at + wide) * r, y + Math.sin(at + wide) * r);
+      ctx.fill();
+    }
+    for (const [at, width] of [[1.32, 2.4], [1.5, 1]]) {
+      ctx.strokeStyle = withAlpha('#ffe1a0', 0.85 * a);
+      ctx.lineWidth = width * px;
+      ctx.beginPath();
+      ctx.arc(x, y, r * at, 0, TAU);
+      ctx.stroke();
+    }
     // Prominences: arches of plasma that lift off the limb and fall back.
     ctx.lineCap = 'round';
     for (let i = 0; i < 7; i++) {

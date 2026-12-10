@@ -5,9 +5,11 @@ import { CONSTELLATIONS } from '../../rules/constellations.js';
 import { TABLE_W } from '../../table/table-layout.js';
 import { glow, star, withAlpha } from '../palette.js';
 import { figure } from './constellation-flight.js';
-import { TAU, clamp01, curve, ease, easeOut, hash, shadow, sphere } from './stage-props.js';
+import { TAU, clamp01, curve, ease, easeOut, hash, shadow, sphere, standAt } from './stage-props.js';
 
 const MID = { x: 280, y: 420 };
+/** How high the instrument stands once it has risen. */
+const RISE = 120;
 const RINGS = [
   { r: 206, tilt: 1.22, spin: 0.7, roll: 0.35 },
   { r: 172, tilt: 1.05, spin: -1, roll: -0.7 },
@@ -57,6 +59,33 @@ function armillary(ctx, a, grow, age, front) {
   });
 }
 
+/** The turned brass column it rises on: a foot on the boards, collars, and a cup under the globe. */
+function pedestal(ctx, view, z, a) {
+  const [bx, by, bp] = view.at(MID.x, MID.y, 0);
+  const [tx, ty, tp] = view.at(MID.x, MID.y, z);
+  const g = ctx.createLinearGradient(bx - 20 * bp, 0, bx + 20 * bp, 0);
+  g.addColorStop(0, withAlpha('#3a2508', a));
+  g.addColorStop(0.38, withAlpha('#fff0bb', a));
+  g.addColorStop(0.7, withAlpha('#b9822f', a));
+  g.addColorStop(1, withAlpha('#2a1a06', a));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(bx - 17 * bp, by);
+  ctx.lineTo(tx - 8 * tp, ty);
+  ctx.lineTo(tx + 8 * tp, ty);
+  ctx.lineTo(bx + 17 * bp, by);
+  ctx.closePath();
+  ctx.fill();
+  for (const [k, r] of [[0, 46], [0.06, 30], [0.45, 17], [0.93, 24]]) {
+    ctx.beginPath();
+    ctx.ellipse(bx + (tx - bx) * k, by + (ty - by) * k, r * bp, r * bp * 0.34, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = withAlpha('#fff0bd', 0.8 * a);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+}
+
 /** The five figures on a tilted circle round the instrument: [index, u, v, depth]. */
 const circle = (age, grow) => CONSTELLATIONS.map((def, i) => {
   const ang = -Math.PI / 2 + (i / CONSTELLATIONS.length) * TAU + age * 0.5;
@@ -73,22 +102,28 @@ export const wizardDome = {
     glow(ctx, MID.x, MID.y, 260 * easeOut(age / 0.8), '#ffd65a', 0.3 * a);
     ctx.globalCompositeOperation = 'source-over';
   },
-  air(ctx, { age, a }) {
+  room(ctx, { age, a, still }, view) {
     const grow = easeOut(age / 1.1);
+    const z = RISE * ease((age - 0.3) / 1.2);
+    const figures = circle(age, grow);
+    const hang = ([i, u, v, depth]) => {
+      const k = 0.85 + 0.25 * depth;
+      const def = CONSTELLATIONS[i];
+      ctx.save();
+      standAt(ctx, view, u, v, z + 40);
+      figure(ctx, def, u - 62 * k, v - 44 * k, 124 * k, 88 * k, def.color, a, age - i * 0.2);
+      ctx.restore();
+    };
+    // Far figures, the instrument on its column, then the near figures.
+    figures.filter((f) => f[3] < 0).forEach(hang);
+    pedestal(ctx, view, z, a);
     ctx.save();
-    // It lifts off the table as it opens.
-    ctx.translate(0, -46 * ease((age - 0.3) / 1.2));
+    standAt(ctx, view, MID.x, MID.y, z);
     armillary(ctx, a, grow, age, false);
     sphere(ctx, MID.x, MID.y, 38 * grow, ['#fffdf0', '#ffc94e', '#7a4410'], a);
     armillary(ctx, a, grow, age, true);
     ctx.restore();
-    for (const [i, u, v, depth] of circle(age, grow)) {
-      const k = 0.85 + 0.25 * depth;
-      const def = CONSTELLATIONS[i];
-      figure(ctx, def, u - 62 * k, v - 44 * k - 70, 124 * k, 88 * k, def.color, a, age - i * 0.2);
-    }
-  },
-  room(ctx, { age, a, still }, view) {
+    figures.filter((f) => f[3] >= 0).forEach(hang);
     if (still) return;
     // Starlight drawn up off the table and out through the open dome.
     for (let i = 0; i < 70; i++) {

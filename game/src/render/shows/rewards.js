@@ -1,4 +1,4 @@
-// The pay-offs. A jackpot spills brass astral coins from the shot that paid, a super jackpot calls
+// The pay-offs. A jackpot bursts star-crystals and dust from the shot that paid, a super jackpot calls
 // down a meteor shower, and a won finale sends the five figures up into the open dome in gold leaf.
 
 import { CONSTELLATIONS } from '../../rules/constellations.js';
@@ -9,8 +9,8 @@ import { TAU, clamp01, curve, ease, easeOut, hash, lerp, shadow } from './stage-
 
 const GRAVITY = 760;
 
-/** Coin `i` thrown from `from` at `t` seconds: one arc, one smaller bounce, then at rest. */
-export function coinAt([u, v], i, t) {
+/** Crystal `i` thrown from `from` at `t` seconds: one arc, one smaller bounce, then at rest. */
+export function tossAt([u, v], i, t) {
   const up = 240 + hash(i) * 200;
   const first = (2 * up) / GRAVITY;
   const run = Math.min(t, first * 1.45);
@@ -20,47 +20,83 @@ export function coinAt([u, v], i, t) {
   return [u + Math.cos(ang) * speed * run, v + (Math.sin(ang) * 0.6 + 0.35) * speed * run, z];
 }
 
-export const coins = {
+/** Sapphire, amethyst, aquamarine and topaz: [lit, body, shade]. */
+const GEMS = [['#f2f8ff', '#5aa2ff', '#1b2f8c'], ['#fbefff', '#b074ff', '#3d1a80'], ['#effffb', '#55e0d0', '#0f5568'], ['#fffbe6', '#ffc24a', '#8a4c08']];
+
+/** A cut star-crystal: four facets round a ridge that slides across as it turns. */
+function crystal(ctx, x, y, r, lean, spin, [bright, body, shade], a) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(lean);
+  const wide = r * 0.62;
+  const ridge = Math.sin(spin) * wide * 0.8;
+  const girdle = -r * 0.18;
+  const facet = (fill, ...pts) => {
+    ctx.fillStyle = withAlpha(fill, a);
+    ctx.beginPath();
+    ctx.moveTo(...pts[0]);
+    for (const q of pts.slice(1)) ctx.lineTo(...q);
+    ctx.closePath();
+    ctx.fill();
+  };
+  const turned = Math.cos(spin) > 0;
+  facet(turned ? bright : body, [0, -r * 1.35], [-wide, girdle], [ridge, girdle]);
+  facet(turned ? body : bright, [0, -r * 1.35], [wide, girdle], [ridge, girdle]);
+  facet(turned ? body : shade, [0, r * 1.35], [-wide, girdle], [ridge, girdle]);
+  facet(turned ? shade : body, [0, r * 1.35], [wide, girdle], [ridge, girdle]);
+  ctx.strokeStyle = withAlpha('#ffffff', 0.75 * a);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.35);
+  ctx.lineTo(wide, girdle);
+  ctx.lineTo(0, r * 1.35);
+  ctx.lineTo(-wide, girdle);
+  ctx.closePath();
+  ctx.moveTo(0, -r * 1.35);
+  ctx.lineTo(ridge, girdle);
+  ctx.lineTo(0, r * 1.35);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export const crystals = {
   dur: 1.8,
   pose: 0.45,
   floor(ctx, { age, a, p }) {
-    for (let i = 0; i < 18; i++) {
-      const [u, v, z] = coinAt(p.at, i, Math.max(0, age - (i % 6) * 0.04));
+    for (let i = 0; i < 16; i++) {
+      const [u, v, z] = tossAt(p.at, i, Math.max(0, age - (i % 6) * 0.04));
       shadow(ctx, u, v, 16, z, 0.7 * a);
+      // Each one lights the boards under it in its own colour.
+      ctx.globalCompositeOperation = 'lighter';
+      glow(ctx, u, v, 26, GEMS[i % 4][1], 0.3 * a);
+      ctx.globalCompositeOperation = 'source-over';
     }
   },
-  room(ctx, { age, a, p }, view) {
-    for (let i = 0; i < 18; i++) {
+  room(ctx, { age, a, still, p }, view) {
+    for (let i = 0; i < 16; i++) {
       const t = age - (i % 6) * 0.04;
       if (t <= 0) continue;
-      const [x, y, px] = view.at(...coinAt(p.at, i, t));
-      const r = (10 + hash(i + 2) * 5) * px;
-      // Tumbling: the face narrows to its edge and back.
-      const turn = Math.cos(t * (9 + hash(i + 3) * 8) + i);
-      const wide = Math.max(0.12, Math.abs(turn)) * r;
-      ctx.fillStyle = withAlpha('#6a4410', a);
-      ctx.beginPath();
-      ctx.ellipse(x + 2, y + 2, wide, r, 0, 0, TAU);
-      ctx.fill();
-      const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-      g.addColorStop(0, withAlpha('#fff6c8', a));
-      g.addColorStop(0.5, withAlpha(turn > 0 ? '#f2b33a' : '#c9851c', a));
-      g.addColorStop(1, withAlpha('#8a5a10', a));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(x, y, wide, r, 0, 0, TAU);
-      ctx.fill();
-      ctx.strokeStyle = withAlpha('#fff0bd', a);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      if (wide > r * 0.5) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(wide / r, 1);
-        ctx.fillStyle = withAlpha('#7a4c0c', a);
-        star(ctx, 0, 0, r * 0.55, 4, 0.34);
+      const gem = GEMS[i % 4];
+      // Star dust shed along the way it has just flown.
+      for (let n = 1; !still && n < 9; n++) {
+        const back = t - n * 0.035;
+        if (back <= 0) break;
+        const [u, v, z] = tossAt(p.at, i, back);
+        const [dx, dy, dp] = view.at(u + (hash(i * 9 + n) - 0.5) * n * 4, v, z + (hash(i + n * 5) - 0.5) * n * 4);
+        ctx.fillStyle = withAlpha(n % 3 ? gem[1] : '#fff6d8', a * (1 - n / 9));
+        star(ctx, dx, dy, (6 - n * 0.4) * dp, 4, 0.2);
         ctx.fill();
-        ctx.restore();
+      }
+      const [x, y, px] = view.at(...tossAt(p.at, i, t));
+      const r = (15 + hash(i + 2) * 8) * px;
+      const rest = clamp01((t - 0.9) / 0.4);
+      const spin = t * (7 + hash(i + 3) * 6) * (1 - rest * 0.7) + i;
+      crystal(ctx, x, y, r, Math.sin(t * 5 + i) * 0.9 * (1 - rest) + (hash(i) - 0.5) * 0.5, spin, gem, a);
+      const glint = Math.max(0, Math.cos(spin * 1.7)) ** 8;
+      if (glint > 0.05) {
+        ctx.fillStyle = withAlpha('#ffffff', a * glint);
+        star(ctx, x - r * 0.2, y - r * 0.7, r * 1.1 * glint, 4, 0.12);
+        ctx.fill();
       }
     }
   },

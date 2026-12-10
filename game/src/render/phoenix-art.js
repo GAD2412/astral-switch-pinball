@@ -126,46 +126,101 @@ function halo(ctx, x, y, open, alpha, age) {
   ctx.restore();
 }
 
-/** Neck, breast and a head in profile with its three-plume crest. */
+/** Neck, breast and a head in profile: a lit, rounded body with a brass collar, mask and hooked beak. */
 function bodyAndHead(ctx, x, y, k, alpha, age) {
   if (alpha <= 0.01) return;
   const p = (px, py) => [x + px * k, y + py * k];
-  for (let i = 0; i < 3; i++) {
-    const sway = Math.sin(age * 5 - i) * 5;
-    blade(ctx, [...p(-4, -88), ...p(-34 - i * 9 + sway, -138 + i * 17), 4.5 * k, -7, FLIGHT], alpha);
-  }
-  const g = ctx.createLinearGradient(x, y - 96 * k, x, y + 52 * k);
-  for (const [stop, c] of [[0, '#fffbe6'], [0.35, '#ffd35a'], [0.75, '#f06a1c'], [1, '#8a1c3e']]) g.addColorStop(stop, withAlpha(c, alpha));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(...p(0, 56));
-  ctx.bezierCurveTo(...p(-30, 30), ...p(-27, -12), ...p(-9, -34));
-  ctx.bezierCurveTo(...p(0, -50), ...p(-19, -62), ...p(-11, -83));
-  ctx.bezierCurveTo(...p(-3, -101), ...p(18, -99), ...p(22, -86));
-  ctx.lineTo(...p(40, -77));
-  ctx.quadraticCurveTo(...p(27, -79), ...p(20, -72));
-  ctx.bezierCurveTo(...p(4, -66), ...p(8, -52), ...p(15, -38));
-  ctx.bezierCurveTo(...p(32, -12), ...p(29, 28), ...p(0, 56));
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(INK, alpha);
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // Breast scales, stepped like a Deco fan.
-  ctx.strokeStyle = withAlpha('#7a2a10', alpha * 0.7);
-  ctx.lineWidth = 1.3;
-  for (let row = 0; row < 4; row++) {
-    for (let i = -(row % 2); i <= 1; i++) {
-      ctx.beginPath();
-      ctx.arc(x + (i * 11 + (row % 2) * 5.5) * k, y + (-18 + row * 12) * k, 6 * k, 0.15, Math.PI - 0.15);
+  const path = (from, ...curves) => {
+    ctx.beginPath();
+    ctx.moveTo(...p(...from));
+    for (const c of curves) {
+      if (c.length === 6) ctx.bezierCurveTo(...p(c[0], c[1]), ...p(c[2], c[3]), ...p(c[4], c[5]));
+      else ctx.quadraticCurveTo(...p(c[0], c[1]), ...p(c[2], c[3]));
+    }
+  };
+  const paint = (fill, stroke, width) => {
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width * k;
       ctx.stroke();
     }
+  };
+  const gold = (x0, y0, x1, y1) => {
+    const g = ctx.createLinearGradient(...p(x0, y0), ...p(x1, y1));
+    g.addColorStop(0, withAlpha('#fff6cc', alpha));
+    g.addColorStop(0.5, withAlpha('#f2b53a', alpha));
+    g.addColorStop(1, withAlpha('#8a5310', alpha));
+    return g;
+  };
+  for (let i = 0; i < 3; i++) {
+    const sway = Math.sin(age * 5 - i) * 5;
+    blade(ctx, [...p(-4, -88), ...p(-38 - i * 11 + sway, -146 + i * 18), 5 * k, -9, FLIGHT], alpha);
   }
-  ctx.fillStyle = withAlpha(INK, alpha);
+  const silhouette = () => {
+    path([0, 58], [-31, 31, -29, -13, -10, -35], [-1, -50, -18, -63, -11, -83], [-4, -101, 17, -101, 22, -88], [23, -79, 12, -74], [4, -66, 8, -52, 16, -38], [33, -11, 30, 29, 0, 58]);
+    ctx.closePath();
+  };
+  const g = ctx.createLinearGradient(x, y - 96 * k, x, y + 52 * k);
+  for (const [stop, c] of [[0, '#fffbe6'], [0.35, '#ffd35a'], [0.75, '#f06a1c'], [1, '#8a1c3e']]) g.addColorStop(stop, withAlpha(c, alpha));
+  silhouette();
+  paint(g);
+  ctx.save();
+  ctx.clip?.();
+  // Roundness: shade down the far flank, light down the near one.
+  const side = ctx.createLinearGradient(...p(-28, 0), ...p(30, 0));
+  side.addColorStop(0, withAlpha('#4a0a30', 0.7 * alpha));
+  side.addColorStop(0.45, withAlpha('#4a0a30', 0));
+  side.addColorStop(0.78, withAlpha('#fff8da', 0.45 * alpha));
+  side.addColorStop(1, withAlpha('#ff9a3a', 0.35 * alpha));
+  ctx.fillStyle = side;
+  ctx.fillRect(...p(-34, -104), 70 * k, 168 * k);
+  // Breast scales, stepped like a Deco fan, each with a lit lower lip.
+  for (let row = 0; row < 5; row++) {
+    for (let i = -2; i <= 2; i++) {
+      const cx = i * 11 + (row % 2) * 5.5;
+      const cy = -26 + row * 12;
+      for (const [dy, color, a, w] of [[0, '#7a2410', 0.75, 1.6], [1.8, '#fff0b8', 0.7, 0.9]]) {
+        ctx.beginPath();
+        ctx.arc(...p(cx, cy + dy), 6 * k, 0.15, Math.PI - 0.15);
+        paint(null, withAlpha(color, a * alpha), w);
+      }
+    }
+  }
+  ctx.restore();
+  silhouette();
+  paint(null, withAlpha(INK, alpha), 2);
+  // Brass collar and the observatory's star set in the breast.
+  for (const dy of [0, 7]) {
+    path([-8, -51 + dy], [2, -42 + dy, 14, -50 + dy]);
+    paint(null, withAlpha(INK, alpha), 4.5);
+    paint(null, gold(-8, -52, 14, -44), 2.6);
+  }
+  glow(ctx, ...p(2, -13), 24 * k, '#fff1a8', 0.75 * alpha);
+  star(ctx, ...p(2, -13), 13 * k, 4, 0.26);
+  paint(withAlpha('#fffdf0', alpha), withAlpha('#b8751a', alpha), 1.2);
+  // Beak: a hooked upper mandible over a short lower one.
+  path([18, -81], [32, -75], [19, -75]);
+  ctx.closePath();
+  paint(gold(18, -82, 30, -74), withAlpha(INK, alpha), 1.4);
+  path([18, -93], [34, -95, 45, -84, 42, -73], [38, -81, 21, -81]);
+  ctx.closePath();
+  paint(gold(18, -94, 42, -74), withAlpha(INK, alpha), 1.6);
+  // Brass mask sweeping back from the beak, and an amber eye inside it.
+  path([20, -94], [8, -101, -8, -90], [4, -86, 18, -81]);
+  ctx.closePath();
+  paint(withAlpha('#7a1c34', 0.85 * alpha), gold(-8, -98, 18, -82), 1.8);
+  for (const [r, color] of [[4.6, '#ffcf4a'], [2.4, INK]]) {
+    ctx.beginPath();
+    ctx.arc(...p(9, -89), r * k, 0, TAU);
+    paint(withAlpha(color, alpha));
+  }
   ctx.beginPath();
-  ctx.arc(...p(9, -85), 2.8 * k, 0, TAU);
-  ctx.fill();
-  glow(ctx, ...p(9, -85), 9 * k, '#ffffff', alpha * 0.8);
+  ctx.arc(...p(10.4, -90.4), 1.1 * k, 0, TAU);
+  paint(withAlpha('#ffffff', alpha));
 }
 
 /**
@@ -189,7 +244,7 @@ export function drawBird(ctx, { x, y, size, tilt = 0, squash = 1, spread = 1, be
   ctx.restore();
   bodyAndHead(ctx, 0, 0, 1, alpha * (1 - clamp01((gone - 0.45) / 0.5)), age);
   ctx.globalCompositeOperation = 'lighter';
-  glow(ctx, 0, -20, 70, '#ffd65a', 0.35 * alpha * (1 - gone));
+  glow(ctx, 0, -10, 96, '#ff9a2a', 0.2 * alpha * (1 - gone));
   // Motes shed from the wingtips, then the feathers themselves as they go.
   feathers.forEach((f, i) => {
     const seed = Math.abs(Math.sin(i * 17.3));
