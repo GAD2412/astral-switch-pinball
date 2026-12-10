@@ -146,7 +146,25 @@ counting the next sky after a finale, so showing it behind the card would contra
 add the stored records and the lifetime Observatory Atlas (kept in the browser); demo and practice
 games never write to either, and the card says so instead of showing empty panels.
 
-### V3.1 art and feel
+### V3.2: Celestial Impact & Resonance
+
+Presentation only (`game/src/render/celestial-resonance.js`); physics, missions and scoring are
+unchanged. Each celebration comes from a cue the rules already raise:
+
+| Achievement | Reaction |
+|---|---|
+| Ramp shot | light runs along that ramp's own two wires |
+| Combo ×2–×3 | one spinning arc per link on the shot's insert, a small plate |
+| Skill shot | a lance of chevrons from the plunger lane into the Orrery Ramp |
+| Jackpot / Phoenix | gold octagons from the paying shot, shards, a plate |
+| Combo ×4+ or Syzygy | Celestial Resonance: shockwaves, orbital rings, every rail, the lit constellations in turn, beams, a crescendo, and the next shot ringed |
+| Eclipse super jackpot | an eclipse corona over the orrery |
+| Finale | corona and resonance together |
+
+All of it is painted on the floor or along the wires, under balls, flippers and ramps. Reduced
+motion keeps the plates and static light, with no travel, spin or particles.
+
+## V3.1 art and feel
 
 - The backglass (`game/src/render/backglass-art.js`) is original artwork painted in code: an
   observatory on a horizon under a rising sun and a telescope beam, in a fanned Art Deco sky.

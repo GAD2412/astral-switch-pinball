@@ -61,3 +61,11 @@ Frame timing (`perf-v31-chrome.json`, with the impact flares drawn by the harnes
 ordinary 3.1, multiball 3.0, eclipse 3.1, finale 3.2 (V3: 3.1 / 3.3 / 3.1 / 3.2). Physics p99 ≤ 0.8 ms.
 rAF interval p99 16.8 ms in all four. Dossier: 1,389,622 bytes (limit 1,572,864), identical across two
 `main.ts` runs.
+
+## V3.2 celebrations
+
+Chrome 100-seed gameplay metrics (`metrics-v32-chrome.json`) equal V3.1 in every field but wall time.
+Frame timing (`perf-v32-chrome.json`, the harness keeps the finale celebration on screen the whole
+run): render p99 ms ordinary 2.7, multiball 2.5, eclipse 2.8, finale 2.6 (V3.1: 3.1 / 3.0 / 3.1 /
+3.2, a difference within run-to-run noise); physics p99 ≤ 0.7 ms; rAF interval p99 16.8 ms.
+Dossier: 1,398,543 bytes (limit 1,572,864), identical across two `main.ts` runs.

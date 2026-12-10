@@ -1,6 +1,7 @@
 // The chrome ball and the short-lived light that answers every hit: sparks, rings, trails.
 
 import { LAYER_RAMP } from '../physics/physics-world.js';
+import { Resonance } from './celestial-resonance.js';
 import { C, font, glow, spacedText, withAlpha } from './palette.js';
 
 /** Hard caps: effects stay bounded however many events pile up. */
@@ -21,6 +22,8 @@ export class Effects {
     this.shake = 0;
     this.flash = null;
     this.align = null;
+    /** The achievement celebrations (see celestial-resonance.js). */
+    this.resonance = new Resonance({ reducedMotion });
   }
 
   sparks(x, y, color, n = 12, speed = 220) {
@@ -77,6 +80,7 @@ export class Effects {
   }
 
   update(dt, balls) {
+    this.resonance.update(dt);
     if (this.align && (this.align.age += dt) > 3.2) this.align = null;
     for (const p of this.particles) {
       p.age += dt;

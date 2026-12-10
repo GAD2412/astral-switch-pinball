@@ -8,6 +8,7 @@ import { SCENARIOS } from './demo/screenshot-scenarios.js';
 import { KeyboardControls } from './input/keyboard-controls.js';
 import { PHYSICS } from './physics/physics-world.js';
 import { Effects } from './render/ball-and-effects.js';
+import { MAJOR } from './render/celestial-resonance.js';
 import { C } from './render/palette.js';
 import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
@@ -60,6 +61,7 @@ let time = 0;
 function startGame(practice = null) {
   session = new GameSession({ seed: (Date.now() & 0xffff) + 1, practice });
   effects.particles = [];
+  effects.resonance.reset();
   state = 'play';
   wasRecord = false;
 }
@@ -76,6 +78,12 @@ function toTitle() {
 function present(cues, withSound = true) {
   for (const c of cues) {
     if (withSound) sound.play(c);
+    // The big celebrations name the award themselves, so the small rising text stays out of their way.
+    const hero = effects.resonance.react(c);
+    if (hero && MAJOR.has(hero.tier)) {
+      if (withSound) sound.crescendo(hero.tier);
+      effects.align = { age: 0 };
+    }
     switch (c.type) {
       case 'bumper': {
         const b = BUMPERS.find((x) => x.id === c.id);
@@ -105,7 +113,7 @@ function present(cues, withSound = true) {
             effects.beam([RAMPS.telescope.apex, exit], C.teal, 0.6);
           }
           const name = c.insert === 'leftOrbit' || c.insert === 'rightOrbit' ? 'ORBIT' : c.insert.toUpperCase();
-          effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2);
+          if (!hero) effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2);
         }
         break;
       }
@@ -190,7 +198,7 @@ function present(cues, withSound = true) {
         effects.ring(x, y, gold, sup ? 100 : 60, 0.9);
         if (sup) for (let i = 0; i < 3; i++) effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, i % 2 ? '#ff8fb1' : gold, 90 + i * 45, 1 + i * 0.3);
         effects.sparks(x, y, gold, sup ? 60 : 30, sup ? 460 : 380);
-        effects.float(x, y - 20, `${sup ? 'SUPER JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT'}  ${fmt(c.v ?? 0)}`, sup ? '#ffe9a0' : '#ffffff', true);
+        if (!hero) effects.float(x, y - 20, `${sup ? 'SUPER JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT'}  ${fmt(c.v ?? 0)}`, sup ? '#ffe9a0' : '#ffffff', true);
         effects.screenFlash(sup ? '#ff8fb1' : gold, sup ? 0.9 : 0.35);
         effects.bang(sup ? 9 : 6);
         break;
@@ -208,7 +216,7 @@ function present(cues, withSound = true) {
           ['solar', 'lunar', 'deep'].forEach((r, i) => effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, ROUTE_C[r], 80 + i * 26, 1 + i * 0.25));
           effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 160, 1.6);
           effects.align = { age: 0 };
-          effects.float(ORRERY_INSERT.x, ORRERY_INSERT.y - 96, `SYZYGY  +${fmt(c.v ?? 0)}`, '#fff3c9', true);
+          if (!hero) effects.float(ORRERY_INSERT.x, ORRERY_INSERT.y - 96, `SYZYGY  +${fmt(c.v ?? 0)}`, '#fff3c9', true);
         } else if (c.name === 'multiball') {
           const [x, y] = RAMPS.lunar.cradle;
           for (let i = 0; i < 3; i++) effects.ring(x, y, C.lunar, 50 + i * 30, 0.6 + i * 0.25);
@@ -315,7 +323,8 @@ function runScenario(name) {
   effects.rand = makeRng(sc.seed * 7 + 3);
   const bot = makeAutoplay(makeRng(sc.seed * 99));
   const steps = Math.round(sc.until * PHYSICS.hz);
-  const tail = Math.round(0.6 * PHYSICS.hz);
+  // Long enough for the longest celebration, so a held frame shows what the live game would.
+  const tail = Math.round(2.4 * PHYSICS.hz);
   for (let i = 0; i < steps; i++) {
     autoplayStep(session, bot, DT);
     if (i >= steps - tail) {
@@ -354,7 +363,7 @@ window.__timeline = (seed, until) => {
   const out = [];
   for (let i = 0, n = Math.round(until * PHYSICS.hz); i < n && !s.over; i++) {
     autoplayStep(s, b, DT);
-    for (const c of s.cues) out.push({ t: Math.round(s.time * 1000) / 1000, k: c.type, d: c.id ?? c.name ?? c.insert ?? c.where ?? c.route ?? c.tier ?? null, v: c.v ?? null, s: c.speed ?? null });
+    for (const c of s.cues) out.push({ t: Math.round(s.time * 1000) / 1000, k: c.type, d: c.id ?? c.name ?? c.insert ?? c.where ?? c.route ?? c.tier ?? null, v: c.v ?? null, s: c.speed ?? null, l: c.level ?? null });
     s.cues = [];
   }
   return out;

@@ -35,10 +35,10 @@ export class SceneRenderer {
   }
 
   /** The orrery's turn: it creeps during play and spins up while an event runs. */
-  advancePhase(session, time) {
+  advancePhase(session, time, spin = 0) {
     const event = session.multiball || session.radiant > 0 || session.eclipse > 0 || session.finale ? 1 : 0;
     if (this.phase === null) this.phase = session.time * 0.45;
-    else this.phase += Math.max(0, Math.min(0.1, time - this.lastTime)) * (event ? 1.8 : 0.45);
+    else this.phase += Math.max(0, Math.min(0.1, time - this.lastTime)) * ((event ? 1.8 : 0.45) + spin);
     this.lastTime = time;
     return event;
   }
@@ -52,6 +52,7 @@ export class SceneRenderer {
     const s = effects.reduced ? 0 : effects.shake;
     ctx.translate(TABLE_X + (s ? (Math.random() - 0.5) * s : 0), TABLE_Y + (s ? (Math.random() - 0.5) * s : 0));
     this.drawTable(ctx, session, effects, time, guide);
+    effects.resonance.drawCabinet(ctx);
     ctx.restore();
     if (effects.flash) {
       // A brief rim of light around the table, never a veil over the play.
@@ -74,7 +75,7 @@ export class SceneRenderer {
       drawFloorFigure(ctx, c, p.lit.get(c.id), p.restored(c.id), since, time);
     }
     drawGeneralIllumination(ctx);
-    const event = this.advancePhase(session, time);
+    const event = this.advancePhase(session, time, effects.resonance.spin());
     drawOrreryMechanism(ctx, this.phase, sw.pendingRoute(), p.restoredCount(), event, time, effects.alignment());
     drawKickback(ctx, session.kickback, m.sinceStruck('kickback'), time);
     const still = effects.reduced;
@@ -91,6 +92,7 @@ export class SceneRenderer {
       if (id === 'telescope') color = session.radiant > 0 ? C.solar : C.teal;
       drawGuideInsert(ctx, ins, color, guide.shots[id], guide.primary === id, time, still);
     }
+    effects.resonance.drawNext(ctx, SHOT_INSERTS[guide.primary]);
     for (const lane of TOP_LANES) drawTopLane(ctx, lane, session.topLanes.has(lane.id), time);
     const idx = ROUTES.indexOf(pending);
     for (const t of STANDUPS) {
@@ -131,6 +133,7 @@ export class SceneRenderer {
     spacedText(ctx, 'ALIGN', 269, 420.5, 1.5);
     DROP_TARGETS.forEach((t, i) => drawDropTarget(ctx, t, m.drops[i].enabled, m.sinceStruck(t.id)));
 
+    effects.resonance.drawFloor(ctx, p);
     drawSlingRubbers(ctx, (id) => m.sinceStruck(id));
     effects.drawUnder(ctx);
     for (const b of BUMPERS) drawPlanetBumper(ctx, b, m.sinceStruck(b.id), time);
@@ -152,6 +155,7 @@ export class SceneRenderer {
     if (guide.primary === 'orrery') drawRouteLights(ctx, RAMPS.orrery.line, ROUTE_COLOR[pending], time + 0.23, still);
     if (guide.primary === 'telescope') drawRouteLights(ctx, RAMPS.telescope.line, guide.shots.telescope.state === 'jackpot' ? '#ffd65a' : C.teal, time + 0.23, still);
     drawMoonCradle(ctx, m.cradle, time);
+    effects.resonance.drawRails(ctx);
     for (const b of rampBalls) {
       drawRailChaser(ctx, b, sw.route);
       effects.drawTrail(ctx, b);

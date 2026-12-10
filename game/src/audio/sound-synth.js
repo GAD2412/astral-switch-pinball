@@ -48,7 +48,7 @@ export class SoundSynth {
   ok(name, gap = 0.03) {
     if (!this.ctx || !this.enabled) return false;
     const now = this.ctx.currentTime;
-    if (now - (this.lastPlayed.get(name) ?? -1) < gap) return false;
+    if (now - (this.lastPlayed.get(name) ?? -Infinity) < gap) return false;
     this.lastPlayed.set(name, now);
     return true;
   }
@@ -239,6 +239,16 @@ export class SoundSynth {
       default:
         break;
     }
+  }
+
+  /** The short lift under a celebration: a rising run into one held bell. Never stacks. */
+  crescendo(tier) {
+    if (!this.ctx || !this.enabled || !this.ok('crescendo', 1.2)) return;
+    const root = tier === 'resonance' ? 4 : 2;
+    [0, 2, 4, 7, 9].forEach((k, i) => this.tone(this.note(root + k), 0.3, { type: 'triangle', vol: 0.04 + i * 0.015, when: i * 0.09 }));
+    this.tone(this.note(root + 11), 1.3, { vol: 0.12, when: 0.45, attack: 0.06 });
+    this.noise(0.5, { vol: 0.05, freq: 6000, q: 0.7, when: 0.45, type: 'highpass' });
+    if (tier !== 'resonance') this.tone(55, 1.4, { type: 'sine', vol: 0.22, when: 0.45, attack: 0.05 });
   }
 
   /** Events each have a motif: the Syzygy's three rising route notes, the multiball's twin bells, the eclipse's falling dark chord. */

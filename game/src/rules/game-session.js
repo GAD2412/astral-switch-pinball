@@ -470,9 +470,9 @@ export class GameSession {
     this.stats.ramps += 1;
     if (this.skillArmed) {
       this.skillArmed = false;
-      this.add(SCORE.skillShot);
+      const v = this.add(SCORE.skillShot);
       this.say('SKILL SHOT', 'Orrery Ramp straight from the plunge', '#ffe1a0', true);
-      this.cue('event', { name: 'skill' });
+      this.cue('event', { name: 'skill', v });
     }
     this.onMajorShot('orrery', 'orrery');
     if (this.multiball) this.jackpot('orrery');
@@ -705,7 +705,7 @@ export class GameSession {
       f.phase = 'done';
       const v = this.add(SCORE.finale);
       this.say('THE SKY IS RESTORED', fmt(v), '#fff3c9', true);
-      this.cue('event', { name: 'finaleWon' });
+      this.cue('event', { name: 'finaleWon', v });
       this.tally.finale = 5;
       this.tally.skies += 1;
     }
