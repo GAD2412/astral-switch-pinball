@@ -6,10 +6,10 @@
 // index (no randomness), so a replay's frames repeat.
 
 import { CONSTELLATIONS } from '../rules/constellations.js';
-import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, SWITCH, TABLE_H, TABLE_W, channelRails, MERIDIAN } from '../table/table-layout.js';
+import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, TABLE_H, TABLE_W, channelRails } from '../table/table-layout.js';
 import { FLOOR_FIGURES } from './celestial-engravings.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
-import { PIECES, drawPieceFloor, drawPieceFrame, drawPieceSky, pieceFor, pieceStrength } from './set-pieces.js';
+import { JACKPOT_SPOT, PIECES, drawPieceFloor, drawPieceRoom, drawPieceSky, pieceFor, pieceMood, pieceStrength } from './set-pieces.js';
 
 /** Combo milestones, as levels: ×4 earns a light surge, ×7 the observatory's full reaction. */
 export const SURGE_LEVEL = 3;
@@ -37,8 +37,6 @@ const GOLD = '#ffd65a';
 const ROSE = '#ff8fb1';
 const IVORY = '#fff3c9';
 const O = ORRERY_INSERT;
-const ROUTE_ENDS = [[RAMPS.solar.exit, C.solar], [RAMPS.lunar.cradle, C.lunar], [RAMPS.deep.exit, C.deep]];
-const JACKPOT_SPOT = { orrery: [SWITCH.x, SWITCH.y], telescope: RAMPS.telescope.apex, cradle: RAMPS.lunar.cradle, deep: RAMPS.deep.exit, meridian: MERIDIAN.cradle };
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const easeOut = (k) => 1 - (1 - clamp01(k)) ** 3;
@@ -68,6 +66,7 @@ export class Resonance {
     this.rails = [];
     this.piece = null;
     this.waiting = null;
+    this.spill = null;
     this.clock = 0;
     this.lastFull = -Infinity;
     this.handoff = 0;
@@ -90,7 +89,7 @@ export class Resonance {
         let tier = level === FULL_LEVEL ? 'resonance' : level === SURGE_LEVEL || level > FULL_LEVEL ? 'surge' : 'combo';
         if (tier === 'resonance' && this.clock - this.lastFull < FULL_COOLDOWN) tier = 'surge';
         const full = tier === 'resonance';
-        if (full) this.stage({ kind: 'resonance', colors: [GOLD, IVORY] });
+        if (full) this.stage({ kind: 'resonance' });
         return this.show(tier, { title: full ? 'CELESTIAL RESONANCE' : name, sub: full ? name : '', v: c.v, x: ins.x, y: ins.y, level, color: IVORY });
       }
       case 'jackpot': {
@@ -146,6 +145,11 @@ export class Resonance {
     if (!found) return;
     const next = { ...found, ...PIECES[found.kind], age: 0 };
     const now = this.piece;
+    // Coins are a side show: they spill while a bigger moment keeps the stage.
+    if (next.kind === 'jackpot' && now && now.kind !== 'jackpot') {
+      this.spill = next;
+      return;
+    }
     if (now && now.age < now.dur * 0.6) {
       const [first, second] = next.rank >= now.rank ? [next, now] : [now, next];
       this.piece = first;
@@ -171,6 +175,7 @@ export class Resonance {
       this.piece = this.waiting;
       this.waiting = null;
     }
+    if (this.spill && (this.spill.age += dt) >= this.spill.dur) this.spill = null;
     for (const r of this.rails) r.age += dt;
     this.rails = this.rails.filter((r) => r.age < r.dur);
   }
@@ -192,24 +197,14 @@ export class Resonance {
     const m = this.main;
     if (!m) return;
     const a = this.strength();
-    const k = m.age / m.dur;
     const still = this.reduced;
     const major = MAJOR.has(m.tier);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    glow(ctx, m.x, m.y, major ? 190 : 90, m.color, 0.38 * a);
+    glow(ctx, m.x, m.y, 80, m.color, 0.3 * a);
     if (m.tier === 'combo' || m.tier === 'surge') drawComboArcs(ctx, m, a, still);
-    if (m.tier === 'surge') drawSurge(ctx, m, a, still);
     if (m.tier === 'skill') drawLance(ctx, m, a, still);
-    if (m.tier === 'jackpot') drawOctagons(ctx, m, a, still);
-    if (m.tier === 'super' || m.tier === 'finale') drawCorona(ctx, m, a, still);
-    if (major) {
-      if (progress) drawConstellations(ctx, progress, m, a, still);
-      for (const [[x, y], color] of ROUTE_ENDS) beam(ctx, O.x, O.y, x, y, color, a * 0.5, still ? 1 : easeOut((m.age - 0.15) / 0.45));
-      if (m.tier !== 'super') drawShockwaves(ctx, m, a, still);
-      drawOrbits(ctx, m, a, still);
-    }
-    drawMotes(ctx, m, a, k);
+    if (major && progress) drawConstellations(ctx, progress, m, a, still);
     ctx.restore();
     drawBanner(ctx, m, still);
   }
@@ -288,9 +283,14 @@ export class Resonance {
     ctx.fill();
   }
 
+  /** How the set piece on stage changes the room and backbox. */
+  mood() {
+    return pieceMood(this.piece, this.reduced);
+  }
+
   /** The set piece's floor art. Lamps, targets and bumpers are painted after it, over it. */
   drawStage(ctx) {
-    if (this.piece) drawPieceFloor(ctx, this.piece, this.reduced);
+    for (const p of [this.piece, this.spill]) if (p) drawPieceFloor(ctx, p, this.reduced);
   }
 
   /** The set piece's name and figure, above the hardware and cut away round `balls`. */
@@ -298,9 +298,9 @@ export class Resonance {
     if (this.piece) drawPieceSky(ctx, this.piece, this.reduced, balls);
   }
 
-  /** The burst around the table, in screen space; `hole` (the playfield) is left untouched. */
-  drawFrame(ctx, w, h, hole) {
-    if (this.piece) drawPieceFrame(ctx, this.piece, this.reduced, w, h, hole);
+  /** Whatever flies above the table or through the room, in screen space. */
+  drawRoom(ctx, w, h, view, balls) {
+    for (const p of [this.piece, this.spill]) if (p) drawPieceRoom(ctx, p, this.reduced, w, h, view, balls);
   }
 
   /** Two lights climbing the table's own side rails, outside the playfield. */
@@ -338,53 +338,6 @@ function beam(ctx, ax, ay, bx, by, color, alpha, grow) {
   ctx.fill();
 }
 
-function drawShockwaves(ctx, m, a, still) {
-  // V3.2's scale again: three waves reaching across the table. It is all under the balls.
-  for (let i = 0; i < 3; i++) {
-    const p = still ? (i + 1) / 4 : clamp01((m.age - i * 0.2) / 0.9);
-    if (p <= 0 || p >= 1) continue;
-    const r = 40 + 330 * (still ? p : easeOut(p));
-    ctx.strokeStyle = withAlpha(IVORY, a * (1 - p) * 0.85);
-    ctx.lineWidth = 7 * (1 - p) + 1;
-    ctx.beginPath();
-    ctx.arc(O.x, O.y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = withAlpha(C.brass, a * (1 - p) * 0.6);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(O.x, O.y, r * 0.88, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-}
-
-/** Orbital rings that wind up faster and faster, then lock into line. */
-function drawOrbits(ctx, m, a, still) {
-  const t = still ? 0 : m.age;
-  const turn = 1.5 * t + 3.4 * t * t;
-  const lock = still ? 1 : easeOut((m.age - m.dur * 0.62) / 0.3);
-  [84, 112, 142].forEach((r, i) => {
-    const dir = i % 2 ? -1 : 1;
-    const base = (dir * turn * (1 - i * 0.18)) * (1 - lock) - (Math.PI / 2) * lock;
-    ctx.strokeStyle = withAlpha(C.brassHi, a * 0.55);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(O.x, O.y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = withAlpha(m.color, a * 0.9);
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(O.x, O.y, r, base - 0.7 * (1 - lock) - 0.12, base);
-    ctx.stroke();
-    const x = O.x + Math.cos(base) * r;
-    const y = O.y + Math.sin(base) * r;
-    glow(ctx, x, y, 12 + i * 2, m.color, a);
-    ctx.fillStyle = withAlpha('#fffdf2', a);
-    ctx.beginPath();
-    ctx.arc(x, y, 3.2 + i * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  });
-}
-
 /** The five floor figures light one after another: only the stars and lines the player has lit. */
 function drawConstellations(ctx, progress, m, a, still) {
   CONSTELLATIONS.forEach((c, i) => {
@@ -411,63 +364,6 @@ function drawConstellations(ctx, progress, m, a, still) {
       ctx.fill();
     });
   });
-}
-
-/** Super jackpot and finale: an eclipse corona, long rose-and-gold rays turning slowly. */
-function drawCorona(ctx, m, a, still) {
-  const reach = still ? 260 : 120 + 300 * easeOut(m.age / 0.7);
-  const turn = still ? 0 : m.age * 0.5;
-  for (let i = 0; i < 16; i++) {
-    const ang = turn + (i * Math.PI) / 8;
-    const len = i % 2 ? reach * 0.68 : reach;
-    const w = i % 2 ? 0.07 : 0.13;
-    ctx.fillStyle = withAlpha(i % 2 ? GOLD : ROSE, a * 0.48);
-    ctx.beginPath();
-    ctx.moveTo(O.x + Math.cos(ang - w) * 60, O.y + Math.sin(ang - w) * 60);
-    ctx.lineTo(O.x + Math.cos(ang) * len, O.y + Math.sin(ang) * len);
-    ctx.lineTo(O.x + Math.cos(ang + w) * 60, O.y + Math.sin(ang + w) * 60);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // The eclipse itself: a dark disc ringed in rose, standing on the orrery.
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = `rgba(10,4,18,${0.72 * a})`;
-  ctx.beginPath();
-  ctx.arc(O.x, O.y, 52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(ROSE, a);
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** Jackpot: hard-edged gold octagons struck outward from the shot that paid. */
-function drawOctagons(ctx, m, a, still) {
-  for (let i = 0; i < 3; i++) {
-    const p = still ? (i + 1) / 4 : clamp01((m.age - i * 0.13) / 0.6);
-    if (p <= 0 || p >= 1) continue;
-    const r = 20 + 130 * (still ? p : easeOut(p));
-    ctx.strokeStyle = withAlpha(m.color, a * (1 - p));
-    ctx.lineWidth = 6 * (1 - p) + 1.5;
-    ctx.beginPath();
-    for (let s = 0; s <= 8; s++) {
-      const ang = Math.PI / 8 + (s * Math.PI) / 4;
-      ctx.lineTo(m.x + Math.cos(ang) * r, m.y + Math.sin(ang) * r);
-    }
-    ctx.stroke();
-  }
-}
-
-/** Combo ×4: one gold ring thrown from the shot that made it. */
-function drawSurge(ctx, m, a, still) {
-  const p = still ? 0.5 : clamp01(m.age / 0.55);
-  if (p >= 1) return;
-  ctx.strokeStyle = withAlpha(GOLD, a * (1 - p));
-  ctx.lineWidth = 6 * (1 - p) + 1.5;
-  ctx.beginPath();
-  ctx.arc(m.x, m.y, 30 + 110 * (still ? p : easeOut(p)), 0, Math.PI * 2);
-  ctx.stroke();
 }
 
 /** Combo: one spinning arc around the shot's insert for every link in the run. */
@@ -505,31 +401,6 @@ function drawLance(ctx, m, a, still) {
     ctx.lineTo(x, y);
     ctx.lineTo(x - Math.cos(ang + 0.7) * 13, y - Math.sin(ang + 0.7) * 13);
     ctx.stroke();
-  }
-}
-
-/** Brass shards and starlight spiralling out: a fixed number, placed by index. */
-function drawMotes(ctx, m, a, k) {
-  for (let i = 0; i < m.motes; i++) {
-    const seed = (i * 0.618034) % 1;
-    const p = clamp01(k * 1.25 - seed * 0.25);
-    if (p <= 0 || p >= 1) continue;
-    const ang = i * 2.399963 + m.age * (0.6 + seed);
-    const r = 30 + (m.tier === 'jackpot' ? 150 : 300) * easeOut(p) * (0.45 + seed * 0.55);
-    const x = m.x + Math.cos(ang) * r;
-    const y = m.y + Math.sin(ang) * r;
-    ctx.fillStyle = withAlpha(i % 3 ? m.color : C.brassHi, a * (1 - p));
-    if (i % 3) {
-      star(ctx, x, y, 2.2 + seed * 2.4, 4, 0.3);
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(x, y - 4.5);
-      ctx.lineTo(x + 2.2, y);
-      ctx.lineTo(x, y + 4.5);
-      ctx.lineTo(x - 2.2, y);
-      ctx.closePath();
-    }
-    ctx.fill();
   }
 }
 

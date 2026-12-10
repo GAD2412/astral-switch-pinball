@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![The Phoenix Jackpot: the bird of flame rising over the observatory table](screenshots/1-cover.jpg)
+![The Phoenix Jackpot: the bird of flame rising off the observatory table, inside its cabinet](screenshots/1-cover.jpg)
 
 ## The idea: you steer the ball's route
 
@@ -48,6 +48,16 @@ in `docs/meridian-gate.md`.
 constellations and the modes, and the points and controls, all read from the rules' own constants.
 **C** switches between the tilted cabinet view and a flat top-down view.
 
+## The machine and its room
+
+The tilted view is a machine you could stand at (`cabinet-art.js`, `observatory-room.js`): walnut
+walls with brass top rails, a lockdown bar, and a domed backbox with turning gears, a bulb chase and
+shutters that open on the sky. Behind it is the observatory: a refractor, an armillary, arched
+windows, hanging planets and clockwork. On the playfield the planets are globes on brass pedestals,
+and rails, posts, slings, targets, flippers, ramps and the Switch turret all have height
+(`solids.js`). Heights are drawn upward from the collision shapes, so what the ball hits is where it
+is drawn.
+
 ## Astral Flow: the table tells you what to shoot
 
 Every shot mouth carries an arrow insert set in a brass bezel (dark enamel when open, light when it matters), and all of them are lit from one place,
@@ -70,11 +80,10 @@ ALIGN target that turns the switch there stays lit under a pulsing halo while th
 a turn queued while the turret holds a ball shows as a blinking pointer at its next exit.
 
 Hits answer in proportion: a bumper flashes locally (Mars ember, Jupiter banded, Saturn pale gold,
-scaled by impact speed) with a small score, a named shot rings its insert and shows its points, a
-combo climbs in light and pitch, and only jackpots, the super jackpot, a restored constellation and
-the finale reach the whole table. Each event has its own light: Radiant wakes the engraved Sun,
-Eclipse slides the Moon across it under a rose corona with a countdown arc and lights the DEEP
-wire, multiball washes the rim silver-cyan, and a Syzygy swings every arm of the Orrery into line.
+scaled by impact speed) with a small score, a named shot rings its insert and shows its points, and
+a combo climbs in light and pitch. The big moments each move in their own way (below). While a mode
+runs, the room keeps it: Radiant warms the windows, Eclipse dims the observatory, adds a countdown
+arc and lights the DEEP wire, and the finale holds the dome open.
 
 ## Five constellations and a finale
 
@@ -175,12 +184,9 @@ unchanged. Each celebration comes from a cue the rules already raise:
 |---|---|
 | Ramp shot | light runs along that ramp's own two wires |
 | Combo ×2, ×3, ×5, ×6 | one spinning arc per link on the shot's insert, a small plate |
-| Combo ×4, ×8+ | surge: the arcs plus one gold ring |
+| Combo ×4, ×8+ | surge: the same arcs, on the surge insert |
 | Skill shot | a lance of chevrons from the plunger lane into the Orrery Ramp |
-| Jackpot / Phoenix | gold octagons from the paying shot, shards, a plate |
-| Combo ×7 or Syzygy | Celestial Resonance: shockwaves, orbital rings, every rail, the lit constellations in turn, beams, a crescendo, and the next shot ringed |
-| Eclipse super jackpot | an eclipse corona over the orrery |
-| Finale | corona and resonance together |
+| Combo ×7 or Syzygy | Celestial Resonance: lamps light in a wave up the table and the cabinet rails, every rail runs, the lit constellations answer, and the next shot is ringed |
 
 A ×7 within 5 s of a full celebration gets the surge instead. A lesser award that lands while a
 larger one holds the plate is listed on that plate, not floated over it. After a full celebration the
@@ -190,25 +196,27 @@ seat while a plate is up.
 All of it is painted on the floor or along the wires, under balls, flippers and ramps. Reduced
 motion keeps the plates and static light, with no travel, spin or particles.
 
-### V4: set pieces
+### V5: one show per event
 
-Presentation only (`game/src/render/set-pieces.js`, `phoenix-art.js`). Each special event has a shape of its own on
-the playfield and a burst in its colours around the table:
+Presentation only (`game/src/render/set-pieces.js` picks the show, `shows/` plays it,
+`phoenix-art.js` draws the bird). Events are told apart by how they move, not by their colour:
 
-| Event | On the playfield |
+| Event | What happens |
 |---|---|
-| Multiball | twin crescent moons on spiral arms, three ripples |
-| Jackpot | a gold sunburst and falling stars |
-| Phoenix jackpot | a Celestial Art Deco phoenix climbs out of the orrery, opens three ranks of blade feathers before a ruled sun halo, flares and scatters into stardust |
-| Solar Phoenix (Radiant) | the engraved Sun bursts across the table |
-| Constellation restored | that constellation traces itself, large |
-| Eclipse | night falls, the Moon slides across a burning Sun, the corona and diamond ring open |
-| Wizard mode | a brass armillary sphere turns round a small sun with all five figures |
-| Syzygy, super jackpot, finale won | the plates above, plus the burst (fireworks for the finale) |
+| Jackpot | brass astral coins burst from the shot that paid, tumble, bounce and cast shadows |
+| Super jackpot | a meteor shower crosses the observatory and leaves craters on the playfield |
+| Phoenix jackpot | the Art Deco phoenix climbs out of the orrery, banks round the room beating its wings, sheds drifting feathers and a trail of fire, and leaves through the dome |
+| Multiball | two cratered moons lift from the Moon Cradle, wheel round each other and part toward the ramps |
+| Solar Phoenix (Radiant) | a sun rises over the far end with looping prominences; daybreak travels down the table and the planets' shadows swing |
+| Constellation restored | motes gather into stars, the lines draw, and the figure flies to its plate in the Star Atlas |
+| Syzygy | sun, moon and ringed planet leave their own routes and stand in one line |
+| Eclipse | the Moon's shadow crosses the whole room; at totality the corona's streamers lean and change |
+| Wizard mode | the dome opens, a brass armillary rises and turns, the five figures circle it |
+| Finale won | the five figures rise into the open dome and gold leaf falls |
 
-One piece holds the stage and one more can wait. The floor art is under the balls, the sky layer
-(figure and name) is cut away round every floor ball, and the burst is clipped outside the
-playfield. Reduced motion holds each figure still.
+One show holds the stage and one more can wait; a jackpot's coins spill beside it. Floor art is under
+the balls, and everything above the playfield is cut away round every ball. Reduced motion holds each
+show at its most telling pose.
 
 ## V3.1 art and feel
 

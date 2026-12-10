@@ -3,6 +3,10 @@
 import { RAMPS, SWITCH, onRing } from '../table/table-layout.js';
 import { CRADLE_SLOTS } from '../table/table-machine.js';
 import { C, ROUTE_COLOR, brassGradient, font, glow, spacedText, withAlpha } from './palette.js';
+import { post } from './solids.js';
+
+/** How far the turret's face stands above the playfield. */
+export const TURRET_H = 14;
 
 /**
  * The Astral Switch turret, the table's signature: a geared brass drum on the ramp head. Its outer
@@ -18,8 +22,16 @@ export function drawSwitchTurret(ctx, sw, time) {
   // Shadow and geared outer ring (teeth turn with the flap).
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.beginPath();
-  ctx.arc(x + 6, y + 9, r + 7, 0, Math.PI * 2);
+  ctx.arc(x + 10, y + 13, r + 8, 0, Math.PI * 2);
   ctx.fill();
+  // The drum itself: a turned brass wall under the geared ring.
+  const drum = ctx.createLinearGradient(x - r - 7, 0, x + r + 7, 0);
+  drum.addColorStop(0, '#2e1e06');
+  drum.addColorStop(0.35, '#d9b25e');
+  drum.addColorStop(0.6, '#8a6424');
+  drum.addColorStop(1, '#241606');
+  post(ctx, x, y, r + 5, TURRET_H, drum, drum);
+  ctx.translate(0, -TURRET_H);
   ctx.fillStyle = brassGradient(ctx, x - r, y - r, x + r, y + r);
   ctx.beginPath();
   const teeth = 36;
@@ -142,6 +154,13 @@ export function drawMoonCradle(ctx, cradle, time) {
   g.addColorStop(0, '#f2f7ff');
   g.addColorStop(0.5, '#9fb4d6');
   g.addColorStop(1, '#4b5a7a');
+  for (let h = 8; h > 0; h -= 2) {
+    ctx.fillStyle = h > 4 ? '#26314c' : '#42527a';
+    ctx.beginPath();
+    ctx.arc(cx - 12, cy + 6 + h, 27, 0.08 * Math.PI, 0.92 * Math.PI);
+    ctx.arc(cx - 12, cy - 1 + h, 21, 0.92 * Math.PI, 0.08 * Math.PI, true);
+    ctx.fill();
+  }
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(cx - 12, cy + 6, 27, 0.08 * Math.PI, 0.92 * Math.PI);

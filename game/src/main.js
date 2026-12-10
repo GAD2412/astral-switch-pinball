@@ -109,7 +109,7 @@ function present(cues, withSound = true) {
         if (ins) {
           // Level 2 (a named shot) and 3 (a combo): stronger with every link of the combo.
           const lv = c.level ?? 0;
-          for (let i = 0; i <= Math.min(3, lv); i++) effects.ring(ins.x, ins.y, lv ? '#fff3d6' : C.brassHi, 34 + i * 16, 0.5 + i * 0.12);
+          effects.ring(ins.x, ins.y, lv ? '#fff3d6' : C.brassHi, 34 + Math.min(3, lv) * 7, 0.5);
           if (lv) effects.sparks(ins.x, ins.y, '#fff3d6', 8 + lv * 6, 260);
           const exit = c.insert === 'telescope' ? RAMPS.telescope.exit : null;
           if (exit) {
@@ -191,19 +191,14 @@ function present(cues, withSound = true) {
       case 'lock':
         effects.ring(RAMPS.lunar.cradle[0], RAMPS.lunar.cradle[1], C.lunar, 70, 0.8);
         effects.float(RAMPS.lunar.cradle[0] - 40, RAMPS.lunar.cradle[1] + 40, `MOON LOCK ${c.n}`, C.lunar, true);
-        effects.screenFlash(C.lunar, 0.3);
         break;
       case 'jackpot': {
         // Levels 5 and 6: the jackpot in gold, the super jackpot in layered gold and eclipse rose.
         const [x, y] = c.where === 'deep' ? RAMPS.deep.exit : JACKPOT_AT[c.where] ?? [ORRERY_INSERT.x, ORRERY_INSERT.y];
         const sup = c.tier === 'super';
         const gold = '#ffd65a';
-        effects.ring(x, y, '#ffffff', sup ? 140 : 90, sup ? 1.1 : 0.7);
-        effects.ring(x, y, gold, sup ? 100 : 60, 0.9);
-        if (sup) for (let i = 0; i < 3; i++) effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, i % 2 ? '#ff8fb1' : gold, 90 + i * 45, 1 + i * 0.3);
         effects.sparks(x, y, gold, sup ? 60 : 30, sup ? 460 : 380);
         if (!hero) effects.float(x, y - 20, `${sup ? 'SUPER JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT'}  ${fmt(c.v ?? 0)}`, sup ? '#ffe9a0' : '#ffffff', true);
-        effects.screenFlash(sup ? '#ff8fb1' : gold, sup ? 0.9 : 0.35);
         effects.bang(sup ? 9 : 6);
         break;
       }
@@ -220,34 +215,20 @@ function present(cues, withSound = true) {
         effects.ring(...MERIDIAN.cradle, c.route === 'surge' ? C.solar : C.lunar, 56, 0.5);
         break;
       case 'constellation':
-        effects.screenFlash(C.solar, 0.8);
         effects.bang(5);
         break;
       case 'event':
-        effects.screenFlash(c.name === 'eclipse' ? C.rose : c.name === 'multiball' ? C.lunar : C.solar, 0.7);
         effects.bang(4);
         if (c.name === 'syzygy') {
-          // The three routes align: light runs from each route's end through the turret to the orrery.
-          for (const r of ['solar', 'lunar', 'deep']) effects.beam([ROUTE_END[r], [SWITCH.x, SWITCH.y], [ORRERY_INSERT.x, ORRERY_INSERT.y]], ROUTE_C[r], 1.6);
-          ['solar', 'lunar', 'deep'].forEach((r, i) => effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, ROUTE_C[r], 80 + i * 26, 1 + i * 0.25));
-          effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 160, 1.6);
           effects.align = { age: 0 };
           if (!hero) effects.float(ORRERY_INSERT.x, ORRERY_INSERT.y - 96, `SYZYGY  +${fmt(c.v ?? 0)}`, '#fff3c9', true);
         } else if (c.name === 'multiball') {
           const [x, y] = RAMPS.lunar.cradle;
-          for (let i = 0; i < 3; i++) effects.ring(x, y, C.lunar, 50 + i * 30, 0.6 + i * 0.25);
-          effects.flare(x, y, '#ffffff', 130, 0.45);
-          effects.flare(x, y, C.lunar, 200, 0.7);
           effects.sparks(x, y, C.lunar, 48, 420);
           // The release: light runs from the cradle down to the plunger lane where the third ball is served.
           effects.beam([[x, y], [PLUNGER.x, 300], [PLUNGER.x, 560]], C.lunar, 0.9);
         } else if (c.name === 'radiant') {
-          effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, C.solar, 120, 1);
           effects.sparks(ORRERY_INSERT.x, ORRERY_INSERT.y, C.solar, 30, 300);
-        } else if (c.name === 'eclipse') {
-          effects.ring(128, 334, C.rose, 90, 1.2);
-        } else if (c.name === 'finale' || c.name === 'finaleWon') {
-          for (let i = 0; i < 4; i++) effects.ring(ORRERY_INSERT.x, ORRERY_INSERT.y, '#fff3c9', 80 + i * 50, 0.8 + i * 0.3);
         }
         break;
       case 'drain':

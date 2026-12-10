@@ -12,7 +12,7 @@ export const SCENARIOS = {
   // Twin Moon Multiball in play: three balls out and the first jackpot scoring.
   multiball: { seed: 5, until: 468.9 },
   // The Phoenix Jackpot, wings full: the bird of flame over the observatory.
-  phoenix: { seed: 4, until: 353.044 },
+  phoenix: { seed: 4, until: 352.544 },
   // Candidates kept for review of the other set pieces. The Wizard one is a practice game and says so.
   radiant: { seed: 4, until: 177.493 },
   eclipse: { seed: 76, until: 968.471 },

@@ -12,14 +12,16 @@ import { drawOrreryMechanism } from './orrery-mechanism.js';
 import { drawMeridian, drawMeridianChoice } from './meridian-art.js';
 import { drawBall, drawHeldBall } from './ball-and-effects.js';
 import { HUD, drawOrreryHud } from './orrery-hud-panel.js';
-import { TILT, blitTilted, paintTiltedRails, projectRow } from './table-camera.js';
+import { TILT, blitTilted, projectRow, toScreen } from './table-camera.js';
+import { drawBackbox, paintCabinet } from './cabinet-art.js';
+import { drawRoom, paintRoom } from './observatory-room.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
-import { drawStarAtlas } from './star-atlas-panel.js';
+import { ATLAS, drawStarAtlas } from './star-atlas-panel.js';
 import { paintFloor, drawSlingRubbers } from './table-artwork.js';
 import { paintRamps } from './table-ramps.js';
 import { drawPlanetBumper, drawFlipper, drawStandup, drawDropTarget } from './table-pieces.js';
 import { drawGuideInsert, drawTopLane } from './table-inserts.js';
-import { drawSwitchTurret, drawMoonCradle } from './table-mechanisms.js';
+import { TURRET_H, drawSwitchTurret, drawMoonCradle } from './table-mechanisms.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -27,7 +29,7 @@ export const TABLE_X = 360;
 export const TABLE_Y = 10;
 
 /** Side panels shrink a little in the tilted view, to give the table the room. */
-const TILTED_PANEL = 0.9;
+const TILTED_PANEL = 0.87;
 
 export class SceneRenderer {
   constructor(scale = 1, camera = 'tilted') {
@@ -37,7 +39,8 @@ export class SceneRenderer {
     this.tableScale = scale * (TILT.near / TABLE_W);
     this.floor = paintFloor(this.tableScale);
     this.ramps = paintRamps(this.tableScale);
-    this.backdrops = { tilted: paintBackdrop(scale, true), top: paintBackdrop(scale, false) };
+    this.backdrops = { tilted: paintRoom(scale, VIEW_W, VIEW_H), top: paintBackdrop(scale) };
+    this.cabinet = paintCabinet(scale, VIEW_W, VIEW_H);
     this.glass = paintGlass(this.tableScale);
     this.flat = makeCanvas(TABLE_W * this.tableScale, TABLE_H * this.tableScale);
     this.phase = null;
@@ -60,6 +63,20 @@ export class SceneRenderer {
   draw(ctx, session, effects, time, records) {
     const tilted = this.camera === 'tilted';
     ctx.drawImage(this.backdrops[this.camera], 0, 0, VIEW_W, VIEW_H);
+    const still = effects.reduced;
+    // A running mode keeps the room changed; the show that opened it does the changing.
+    const show = effects.resonance.mood();
+    const mood = {
+      time,
+      still,
+      spin: effects.resonance.spin() + (session.finale ? 2 : 0),
+      chase: show.chase ?? 1,
+      moons: Math.max(session.multiball ? 1 : 0, show.moons ?? 0),
+      open: Math.max(session.finale ? 0.85 : 0, show.open ?? 0),
+      night: Math.max(session.eclipse > 0 ? 0.55 : 0, show.night ?? 0),
+      warm: Math.max(session.radiant > 0 ? 0.6 : 0, show.warm ?? 0),
+    };
+    if (tilted) drawRoom(ctx, mood);
     const guide = shotGuide(session);
     this.panels(ctx, tilted, () => drawStarAtlas(ctx, session, time), () => drawOrreryHud(ctx, session, time, records, guide));
     const s = effects.reduced ? 0 : effects.shake;
@@ -72,27 +89,35 @@ export class SceneRenderer {
       this.drawTable(flat, session, effects, time, guide);
       effects.resonance.drawCabinet(flat);
       blitTilted(ctx, this.flat, ox, oy);
-      const far = projectRow(0).half;
-      const near = projectRow(1).half;
-      const bottom = TILT.y + TILT.h;
-      effects.resonance.drawFrame(ctx, VIEW_W, VIEW_H, [[TILT.cx - far + ox, TILT.y + oy], [TILT.cx + far + ox, TILT.y + oy], [TILT.cx + near + ox, bottom + oy], [TILT.cx - near + ox, bottom + oy]]);
+      ctx.drawImage(this.cabinet, ox, oy, VIEW_W, VIEW_H);
+      ctx.save();
+      ctx.translate(ox, oy);
+      drawBackbox(ctx, mood);
+      ctx.restore();
     } else {
       ctx.save();
       ctx.translate(TABLE_X + ox, TABLE_Y + oy);
       this.drawTable(ctx, session, effects, time, guide);
       effects.resonance.drawCabinet(ctx);
       ctx.restore();
-      effects.resonance.drawFrame(ctx, VIEW_W, VIEW_H, [[TABLE_X + ox, TABLE_Y + oy], [TABLE_X + TABLE_W + ox, TABLE_Y + oy], [TABLE_X + TABLE_W + ox, TABLE_Y + TABLE_H + oy], [TABLE_X + ox, TABLE_Y + TABLE_H + oy]]);
     }
-    if (effects.flash) {
-      // A brief rim of light around the table, never a veil over the play.
-      const k = 1 - effects.flash.age / effects.flash.life;
-      const g = ctx.createRadialGradient(VIEW_W / 2, TABLE_Y + 400, 220, VIEW_W / 2, TABLE_Y + 400, 520);
-      g.addColorStop(0, withAlpha(effects.flash.color, 0));
-      g.addColorStop(1, withAlpha(effects.flash.color, 0.28 * k));
-      ctx.fillStyle = g;
-      ctx.fillRect(TABLE_X, TABLE_Y, TABLE_W, TABLE_H);
-    }
+    effects.resonance.drawRoom(ctx, VIEW_W, VIEW_H, this.view(tilted, ox, oy), session.machine.world.balls.filter((b) => b.active));
+  }
+
+  /** Where things on the table and in the atlas fall on this camera's screen. */
+  view(tilted, ox = 0, oy = 0) {
+    const at = tilted
+      ? (u, v, z = 0) => {
+        const [x, y, px] = toScreen(u, v, z);
+        return [x + ox, y + oy, px];
+      }
+      : (u, v, z = 0) => [TABLE_X + u + ox, TABLE_Y + v - z + oy, 1];
+    const k = tilted ? TILTED_PANEL : 1;
+    return {
+      at,
+      table: [at(0, 0), at(TABLE_W, 0), at(TABLE_W, TABLE_H), at(0, TABLE_H)],
+      plate: (i) => ({ x: 18 + (ATLAS.x + 14 - 18) * k, y: VIEW_H / 2 + (ATLAS.y + 70 + i * 120 - VIEW_H / 2) * k, w: (ATLAS.w - 28) * k, h: 112 * k }),
+    };
   }
 
   /** The two instruments, drawn at full size beside the flat table, a touch smaller beside the tilted one. */
@@ -227,11 +252,13 @@ export class SceneRenderer {
       drawHeldBall(ctx, slot.x, slot.y, b.r, C.lunar, time);
     });
     drawSwitchTurret(ctx, sw, time);
+    ctx.save();
+    ctx.translate(0, -TURRET_H);
     drawSwitchPending(ctx, sw, time, still);
     if (sw.held) drawHeldBall(ctx, SWITCH.x, SWITCH.y, sw.held.r, ROUTE_COLOR[sw.route], time);
+    ctx.restore();
     const mb = m.meridian.ball;
     if (mb) drawHeldBall(ctx, mb.x, mb.y, mb.r, C.parchment, time);
-    drawEventRim(ctx, session, time, still);
     drawMeridianChoice(ctx, session);
     ctx.drawImage(this.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);
@@ -399,15 +426,16 @@ function drawRadiantSun(ctx, left, time, still) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   glow(ctx, sx, sy, 110, C.solar, 0.55 * pulse);
-  const spin = still ? 0 : time * 0.6;
-  for (let i = 0; i < 12; i++) {
-    const a = spin + (i / 12) * Math.PI * 2;
-    ctx.fillStyle = withAlpha(i % 2 ? '#ffd65a' : C.ember, 0.45 * pulse);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.26 + (still ? 0 : time * 0.3);
+    const reach = 82 + (still ? 10 : 18 * Math.abs(Math.sin(time * 1.6 + i * 2)));
+    ctx.strokeStyle = withAlpha(i % 2 ? '#ffd65a' : C.ember, 0.7 * pulse);
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(sx + Math.cos(a - 0.09) * 48, sy + Math.sin(a - 0.09) * 48);
-    ctx.lineTo(sx + Math.cos(a) * (88 + (i % 2) * 14), sy + Math.sin(a) * (88 + (i % 2) * 14));
-    ctx.lineTo(sx + Math.cos(a + 0.09) * 48, sy + Math.sin(a + 0.09) * 48);
-    ctx.fill();
+    ctx.moveTo(sx + Math.cos(a - 0.28) * 50, sy + Math.sin(a - 0.28) * 50);
+    ctx.bezierCurveTo(sx + Math.cos(a - 0.4) * reach, sy + Math.sin(a - 0.4) * reach, sx + Math.cos(a + 0.4) * reach, sy + Math.sin(a + 0.4) * reach, sx + Math.cos(a + 0.28) * 50, sy + Math.sin(a + 0.28) * 50);
+    ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.strokeStyle = withAlpha('#ffd65a', 0.95);
@@ -416,29 +444,6 @@ function drawRadiantSun(ctx, left, time, still) {
   ctx.beginPath();
   ctx.arc(sx, sy, 56, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, left / 20));
   ctx.stroke();
-  ctx.restore();
-}
-
-/**
- * Event lighting: each event washes the table's rim (never its centre, where the balls are) in its
- * own colours. Eclipse rose and violet, Radiant amber, multiball silver-cyan, the finale gold.
- */
-function drawEventRim(ctx, session, time, still) {
-  let cols = null;
-  if (session.finale) cols = ['#ffd65a', '#fff3c9'];
-  else if (session.eclipse > 0) cols = ['#cb557a', '#8a4dd8'];
-  else if (session.radiant > 0) cols = [C.solar, C.ember];
-  else if (session.multiball) cols = [C.lunar, '#6fe3ff'];
-  if (!cols) return;
-  const pulse = still ? 0.8 : 0.65 + 0.35 * Math.sin(time * 3);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(TABLE_W / 2, 420, 230, TABLE_W / 2, 420, 520);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(0.7, withAlpha(cols[0], 0.14 * pulse));
-  g.addColorStop(1, withAlpha(cols[1], 0.42 * pulse));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, TABLE_W, TABLE_H);
   ctx.restore();
 }
 
@@ -605,7 +610,8 @@ function paintGlass(scale) {
   return cv;
 }
 
-function paintBackdrop(scale, tilted) {
+/** The flat view's backdrop: night sky and two walnut rails. */
+function paintBackdrop(scale) {
   const cv = makeCanvas(VIEW_W * scale, VIEW_H * scale);
   const ctx = cv.getContext('2d');
   ctx.scale(scale, scale);
@@ -623,10 +629,6 @@ function paintBackdrop(scale, tilted) {
   }
   glow(ctx, 640, 400, 520, '#3a2a7a', 0.35);
   // Cabinet: walnut side rails with brass trim around the table.
-  if (tilted) {
-    paintTiltedRails(ctx, C.walnutHi, C.brass);
-    return cv;
-  }
   const x0 = TABLE_X - 22;
   const x1 = TABLE_X + TABLE_W + 22;
   ctx.fillStyle = 'rgba(0,0,0,0.6)';

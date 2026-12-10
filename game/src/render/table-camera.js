@@ -4,8 +4,9 @@
 
 import { TABLE_H, TABLE_W } from '../table/table-layout.js';
 
-/** Screen trapezoid of the tilted view: centred on cx, far (top) and near (bottom) widths. */
-export const TILT = { cx: 640, y: 6, h: 788, far: 588, near: 694 };
+/** Screen trapezoid of the tilted view: centred on cx, far (top) and near (bottom) widths. The
+ * space above it is the backbox. */
+export const TILT = { cx: 640, y: 80, h: 712, far: 480, near: 690 };
 
 const STEP = 2;
 
@@ -17,6 +18,15 @@ export function projectRow(t) {
   return { v, half: TILT.near / depth / 2 };
 }
 
+/** Where table point (u, v), `z` table px above the playfield, falls on the screen: [x, y, scale]. */
+export function toScreen(u, v, z = 0) {
+  const r = TILT.far / TILT.near;
+  const k = v / TABLE_H;
+  const t = (k * r) / (1 - k * (1 - r));
+  const px = (projectRow(t).half * 2) / TABLE_W;
+  return [TILT.cx + (u - TABLE_W / 2) * px, TILT.y + t * TILT.h - z * px * 0.9, px];
+}
+
 export function blitTilted(ctx, flat, ox = 0, oy = 0) {
   const sy = flat.height / TABLE_H;
   let { v: v0, half } = projectRow(0);
@@ -25,28 +35,5 @@ export function blitTilted(ctx, flat, ox = 0, oy = 0) {
     ctx.drawImage(flat, 0, v0 * TABLE_H * sy, TABLE_W * sy, (next.v - v0) * TABLE_H * sy, TILT.cx - half + ox, TILT.y + j + oy, half * 2, STEP + 0.6);
     v0 = next.v;
     half = next.half;
-  }
-}
-
-/** The tilted cabinet: walnut rails with a brass edge following the table's two sides. */
-export function paintTiltedRails(ctx, walnut, brass) {
-  const top = projectRow(0).half;
-  const bottom = projectRow(1).half;
-  for (const side of [-1, 1]) {
-    const edge = (half, y, out) => [TILT.cx + side * (half + out), y];
-    ctx.beginPath();
-    ctx.moveTo(...edge(top, TILT.y, 0));
-    ctx.lineTo(...edge(bottom, TILT.y + TILT.h, 0));
-    ctx.lineTo(...edge(bottom, TILT.y + TILT.h, 20));
-    ctx.lineTo(...edge(top, TILT.y, 14));
-    ctx.closePath();
-    ctx.fillStyle = walnut;
-    ctx.fill();
-    ctx.strokeStyle = brass;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(...edge(top, TILT.y, 1.5));
-    ctx.lineTo(...edge(bottom, TILT.y + TILT.h, 1.5));
-    ctx.stroke();
   }
 }

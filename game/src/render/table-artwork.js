@@ -7,6 +7,10 @@ import { PLUNGER, SIDE_BLOCK, SLINGS, SHOT_INSERTS, TABLE_H, TABLE_W, TOP_LANES,
 import { paintApron, paintMoon, paintOrreryBase, paintSky, paintStarChart, paintSun } from './celestial-engravings.js';
 import { paintEnamels } from './table-enamels.js';
 import { C, artRng, brassGradient, glow, makeCanvas, star, strokePath, withAlpha } from './palette.js';
+import { face, post, slab } from './solids.js';
+
+/** How tall the rails, posts and plastics stand, in table px. */
+const RAIL_H = 9;
 
 function playfieldClip(ctx) {
   const dome = domePoints(60);
@@ -129,9 +133,13 @@ function tube(ctx, w, kind, r) {
   const my = (w.ay + w.by) / 2;
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.translate(2, 3);
-  capsule(ctx, w, 'rgba(0,0,0,0.42)', r * 2 + 2);
+  ctx.translate(6, 7);
+  capsule(ctx, w, 'rgba(0,0,0,0.4)', r * 2 + 3);
   ctx.restore();
+  // The rail's upright side, then its lit top.
+  capsule(ctx, w, '#06060c', r * 2 + 2);
+  face(ctx, w.ax, w.ay, w.bx, w.by, RAIL_H, kind === 'brass' ? '#4d340f' : '#3b4152');
+  w = { ax: w.ax, ay: w.ay - RAIL_H, bx: w.bx, by: w.by - RAIL_H };
   capsule(ctx, w, '#06060c', r * 2 + 2.5);
   const g = ctx.createLinearGradient(mx - nx * r, my - ny * r, mx + nx * r, my + ny * r);
   for (const [t, c] of TUBE[kind]) g.addColorStop(t, c);
@@ -162,6 +170,9 @@ function paintWalls(ctx) {
   ctx.strokeStyle = '#1a0f06';
   ctx.lineWidth = 16;
   ctx.stroke();
+  for (let i = 0; i + 1 < dome.length; i++) face(ctx, ...dome[i], ...dome[i + 1], RAIL_H + 4, '#5a3d14');
+  ctx.translate(0, -(RAIL_H + 4));
+  strokePath(ctx, dome);
   ctx.strokeStyle = brassGradient(ctx, 0, 0, 0, 260);
   ctx.lineWidth = 9;
   ctx.stroke();
@@ -201,14 +212,14 @@ function paintWalls(ctx) {
       ctx.translate(528, 0);
       ctx.scale(-1, 1);
     }
+    const g = ctx.createLinearGradient(8, 392, 56, 536);
+    g.addColorStop(0, '#5a3a78');
+    g.addColorStop(1, '#241240');
+    slab(ctx, SIDE_BLOCK, 12, '#12081f', g);
+    ctx.translate(0, -12);
     ctx.beginPath();
     SIDE_BLOCK.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
-    const g = ctx.createLinearGradient(8, 392, 56, 536);
-    g.addColorStop(0, '#3a2350');
-    g.addColorStop(1, '#140b26');
-    ctx.fillStyle = g;
-    ctx.fill();
     ctx.strokeStyle = C.brass;
     ctx.lineWidth = 2;
     ctx.stroke();
@@ -232,43 +243,39 @@ function paintWalls(ctx) {
   // Posts.
   for (const c of shapes.circles) {
     if (c.kind !== 'post') continue;
-    ctx.fillStyle = '#0a0a12';
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.r + 2, 0, Math.PI * 2);
-    ctx.fill();
-    const g = ctx.createRadialGradient(c.x - 1.5, c.y - 1.5, 0.5, c.x, c.y, c.r);
+    post(ctx, c.x + 5, c.y + 6, c.r + 2, 0, 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.4)');
+    const g = ctx.createRadialGradient(c.x - 1.5, c.y - RAIL_H - 2, 0.5, c.x, c.y - RAIL_H, c.r + 1);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(1, '#8a8f9c');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-    ctx.fill();
+    post(ctx, c.x, c.y, c.r + 1, RAIL_H, '#3b4152', g);
   }
 }
+
+const SLING_H = 13;
 
 function paintSlings(ctx) {
   for (const sl of SLINGS) {
     const [a, b, c] = [sl.a, sl.b, sl.c];
     ctx.save();
-    // Shadowed plastic over a lit cavity, then the engraved sun.
+    // A plastic standing on three posts over a lit cavity, then the engraved sun.
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath();
-    ctx.moveTo(a[0] + 4, a[1] + 6);
-    ctx.lineTo(b[0] + 4, b[1] + 6);
-    ctx.lineTo(c[0] + 4, c[1] + 6);
+    ctx.moveTo(a[0] + 9, a[1] + 11);
+    ctx.lineTo(b[0] + 9, b[1] + 11);
+    ctx.lineTo(c[0] + 9, c[1] + 11);
     ctx.closePath();
     ctx.fill();
+    const g = ctx.createLinearGradient(a[0], a[1], c[0], c[1]);
+    g.addColorStop(0, '#8a4aa8');
+    g.addColorStop(0.6, '#462264');
+    g.addColorStop(1, '#241238');
+    slab(ctx, [a, b, c], SLING_H, 'rgba(26,12,40,0.92)', g);
+    ctx.translate(0, -SLING_H);
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
     ctx.lineTo(b[0], b[1]);
     ctx.lineTo(c[0], c[1]);
     ctx.closePath();
-    const g = ctx.createLinearGradient(a[0], a[1], c[0], c[1]);
-    g.addColorStop(0, '#5a2f6e');
-    g.addColorStop(0.6, '#2c1640');
-    g.addColorStop(1, '#170b26');
-    ctx.fillStyle = g;
-    ctx.fill();
     ctx.strokeStyle = brassGradient(ctx, a[0], a[1], c[0], c[1]);
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round';
@@ -320,6 +327,7 @@ export function drawSlingRubbers(ctx, since) {
     const midx = (a[0] + c[0]) / 2 + nx * kick;
     const midy = (a[1] + c[1]) / 2 + ny * kick;
     ctx.save();
+    ctx.translate(0, -7);
     ctx.lineCap = 'round';
     for (const [w, col] of [[7, '#0a0a12'], [5, '#f4efe4'], [1.2, 'rgba(255,255,255,0.9)']]) {
       ctx.strokeStyle = col;

@@ -34,3 +34,10 @@ test('every module imports or declares each shared name it uses', () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test('every effect the game calls exists on the effects layer', async () => {
+  const { Effects } = await import('../game/src/render/ball-and-effects.js');
+  const main = readFileSync(new URL('../game/src/main.js', import.meta.url), 'utf8');
+  const called = new Set([...main.matchAll(/\beffects\.([a-zA-Z]+)\(/g)].map((m) => m[1]));
+  assert.deepEqual([...called].filter((name) => typeof Effects.prototype[name] !== 'function'), []);
+});

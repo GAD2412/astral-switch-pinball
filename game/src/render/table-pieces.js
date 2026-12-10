@@ -2,6 +2,7 @@
 // the flippers, the standup targets and the Comet drop targets.
 
 import { C, artRng, brassGradient, glow, makeCanvas, withAlpha } from './palette.js';
+import { post, slab } from './solids.js';
 
 const planetTextures = new Map();
 
@@ -116,16 +117,16 @@ export function drawPlanetBumper(ctx, b, since, time) {
   const pulse = since < 0.18 ? 1 - since / 0.18 : 0;
   const r = b.r * (1 - pulse * 0.12);
   const hitCol = b.planet === 'mars' ? C.ember : b.planet === 'jupiter' ? C.solar : '#fff3c9';
+  // The globe floats on a brass pedestal, so it stands well clear of the playfield.
+  const bob = Math.sin(time * 1.7 + b.x) * 1.2;
   ctx.save();
   ctx.translate(b.x, b.y);
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.arc(4, 6, b.r + 7, 0, Math.PI * 2);
+  ctx.ellipse(12, 14, b.r + 8, b.r + 4, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#0b0b12';
-  ctx.beginPath();
-  ctx.arc(0, 0, b.r + 7, 0, Math.PI * 2);
-  ctx.fill();
+  post(ctx, 0, 0, b.r + 7, 7, '#14100c', '#0b0b12');
+  ctx.translate(0, -7);
   ctx.lineWidth = 5;
   ctx.strokeStyle = brassGradient(ctx, -b.r, -b.r, b.r, b.r);
   ctx.beginPath();
@@ -139,6 +140,13 @@ export function drawPlanetBumper(ctx, b, since, time) {
     ctx.fill();
   }
   if (pulse > 0) glow(ctx, 0, 0, b.r * 2.8, hitCol, pulse);
+  // The spindle and cup that carry it.
+  const stem = ctx.createLinearGradient(-6, 0, 6, 0);
+  stem.addColorStop(0, '#4d340f');
+  stem.addColorStop(0.4, '#fff0bb');
+  stem.addColorStop(1, '#4d340f');
+  post(ctx, 0, 0, 6, 12, stem, stem);
+  ctx.translate(0, -13 - bob);
   if (b.planet === 'saturn') {
     // Support struts from the skirt to the rings.
     ctx.strokeStyle = C.brassLo;
@@ -159,12 +167,23 @@ export function drawPlanetBumper(ctx, b, since, time) {
   const tex = planetTexture(b.planet);
   ctx.drawImage(tex, -r - spin, -r, r * 2, r * 2);
   if (spin) ctx.drawImage(tex, r - spin, -r, r * 2, r * 2);
-  const shade = ctx.createRadialGradient(-r * 0.45, -r * 0.45, r * 0.1, 0, 0, r * 1.05);
-  shade.addColorStop(0, 'rgba(255,255,255,0.35)');
-  shade.addColorStop(0.5, 'rgba(255,255,255,0)');
-  shade.addColorStop(1, 'rgba(0,0,10,0.7)');
+  // A sphere: a bright shoulder, a long terminator and brass light bouncing under it.
+  const shade = ctx.createRadialGradient(-r * 0.42, -r * 0.46, r * 0.05, -r * 0.1, -r * 0.12, r * 1.25);
+  shade.addColorStop(0, 'rgba(255,255,255,0.55)');
+  shade.addColorStop(0.35, 'rgba(255,255,255,0)');
+  shade.addColorStop(0.72, 'rgba(6,4,22,0.45)');
+  shade.addColorStop(1, 'rgba(2,0,12,0.88)');
   ctx.fillStyle = shade;
   ctx.fillRect(-r, -r, r * 2, r * 2);
+  ctx.strokeStyle = 'rgba(255,196,110,0.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, -1.5, r - 0.5, Math.PI * 0.2, Math.PI * 0.75);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.16, r * 0.1, -0.7, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
   ctx.strokeStyle = 'rgba(255,240,210,0.35)';
   ctx.lineWidth = 1;
@@ -181,9 +200,13 @@ export function drawFlipper(ctx, f) {
   const dy = tip.y - f.py;
   const len = Math.hypot(dx, dy);
   const ang = Math.atan2(dy, dx);
+  const lift = 9;
   ctx.save();
   ctx.translate(f.px, f.py);
   ctx.rotate(ang);
+  // "Up the table" as seen from inside the flipper's own turned frame.
+  const ux = -Math.sin(ang);
+  const uy = -Math.cos(ang);
   const body = (r0, r1, fill) => {
     const a = Math.asin((r0 - r1) / len);
     ctx.beginPath();
@@ -194,10 +217,18 @@ export function drawFlipper(ctx, f) {
     ctx.fill();
   };
   ctx.save();
-  ctx.translate(4, 6);
-  body(f.r0 + 1, f.r1 + 1, 'rgba(0,0,0,0.4)');
+  ctx.translate(-ux * 11 + Math.cos(ang) * 4, -uy * 11 - Math.sin(ang) * 4);
+  body(f.r0 + 1, f.r1 + 1, 'rgba(0,0,0,0.42)');
   ctx.restore();
-  body(f.r0 + 1, f.r1 + 1, '#7a1d22');
+  // Rubber and bat, stacked from the playfield up.
+  for (let h = 0; h < lift; h += 1.5) {
+    ctx.save();
+    ctx.translate(ux * h, uy * h);
+    body(f.r0 + 1, f.r1 + 1, h < 3 ? '#4a1014' : h < 6 ? '#8a2228' : '#c8b592');
+    ctx.restore();
+  }
+  ctx.translate(ux * lift, uy * lift);
+  body(f.r0 + 1, f.r1 + 1, '#a8262c');
   const g = ctx.createLinearGradient(0, -f.r0, 0, f.r0);
   g.addColorStop(0, '#fff8e6');
   g.addColorStop(0.5, C.ivory);
@@ -218,38 +249,33 @@ export function drawFlipper(ctx, f) {
 
 export function drawStandup(ctx, t, lit, since, color) {
   const [fx, fy] = t.face;
-  ctx.save();
-  ctx.translate(t.x, t.y);
-  ctx.rotate(Math.atan2(fy, fx));
   const hit = since < 0.15 ? 2 : 0;
-  ctx.fillStyle = '#0a0a12';
-  ctx.fillRect(-7 - hit, -t.len / 2 - 2, 9, t.len + 4);
-  ctx.fillStyle = lit ? color : withAlpha(color, 0.35);
-  ctx.fillRect(-3 - hit, -t.len / 2, 6, t.len);
-  if (lit) glow(ctx, 2, 0, 16, color, 0.6);
-  ctx.restore();
+  const nx = -fy;
+  const ny = fx;
+  const half = t.len / 2;
+  const at = (along, out) => [t.x + nx * along + fx * out, t.y + ny * along + fy * out];
+  slab(ctx, [at(-half - 2, -7 - hit), at(half + 2, -7 - hit), at(half + 2, 2 - hit), at(-half - 2, 2 - hit)], 8, '#07070e', '#14141f');
+  slab(ctx, [at(-half, -3 - hit), at(half, -3 - hit), at(half, 3 - hit), at(-half, 3 - hit)], 12, withAlpha(color, lit ? 0.7 : 0.22), lit ? color : withAlpha(color, 0.45));
+  if (lit) glow(ctx, t.x + fx * 2, t.y + fy * 2 - 8, 18, color, 0.6);
 }
 
 export function drawDropTarget(ctx, t, up, since) {
-  ctx.save();
-  ctx.translate(t.x, t.y);
+  const half = t.len / 2;
+  const box = (x, w, h2) => [[x, t.y - h2], [x + w, t.y - h2], [x + w, t.y + h2], [x, t.y + h2]];
   if (!up) {
-    ctx.fillStyle = withAlpha('#000', 0.55);
-    ctx.fillRect(-3, -t.len / 2, 6, t.len);
-    ctx.restore();
+    ctx.fillStyle = withAlpha('#000', 0.6);
+    ctx.fillRect(t.x - 3, t.y - half, 6, t.len);
     return;
   }
-  const g = ctx.createLinearGradient(-6, 0, 4, 0);
-  g.addColorStop(0, '#ff9a4a');
-  g.addColorStop(1, '#9c3a12');
-  ctx.fillStyle = '#0a0a12';
-  ctx.fillRect(-4, -t.len / 2 - 2, 10, t.len + 4);
-  ctx.fillStyle = g;
-  ctx.fillRect(-6 + (since < 0.1 ? 2 : 0), -t.len / 2, 8, t.len);
+  const x = t.x - 6 + (since < 0.1 ? 2 : 0);
+  slab(ctx, box(t.x + 1, 7, half), 3, 'rgba(0,0,0,0.4)', 'rgba(0,0,0,0.4)');
+  const g = ctx.createLinearGradient(x, 0, x + 8, 0);
+  g.addColorStop(0, '#ffb066');
+  g.addColorStop(1, '#c24c18');
+  slab(ctx, box(x, 8, half), 13, '#6a2208', g);
   // Comet glyph.
   ctx.fillStyle = '#fff3d6';
   ctx.beginPath();
-  ctx.arc(-2, 0, 2.2, 0, Math.PI * 2);
+  ctx.arc(x + 4, t.y - 13, 2.2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
 }

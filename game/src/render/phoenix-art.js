@@ -1,23 +1,14 @@
 // The Phoenix of the observatory, in the table's own Celestial Art Deco: engraved brass edges,
-// three ranks of blade feathers, a sun halo ruled like an astrolabe. It climbs out of the orrery,
-// opens its wings, flares, and comes apart into stardust. Motion is a function of age alone.
+// three ranks of blade feathers and a sun halo ruled like an astrolabe. This file is the bird alone;
+// shows/phoenix-flight.js decides where it flies and how hard it beats.
 
-import { ORRERY_INSERT } from '../table/table-layout.js';
 import { glow, star, withAlpha } from './palette.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const easeOut = (k) => 1 - (1 - clamp01(k)) ** 3;
-const easeBack = (k) => {
-  const t = clamp01(k) - 1;
-  return 1 + t * t * (2.6 * t + 1.6);
-};
 const INK = '#1a0a22';
 const BRASS = '#ffdf8e';
-
-/** Seconds at which it flares, and at which it starts to come apart. */
-export const PHOENIX_FLARE = 0.95;
-export const PHOENIX_SCATTER = 2.15;
 
 /** One blade feather: pointed, ridged, edged in brass, over its own shadow. */
 function blade(ctx, f, alpha) {
@@ -177,63 +168,43 @@ function bodyAndHead(ctx, x, y, k, alpha, age) {
   glow(ctx, ...p(9, -85), 9 * k, '#ffffff', alpha * 0.8);
 }
 
-/** Warm light and the bird's shadow, under the lamps and balls. */
-export function drawPhoenixLight(ctx, a, age) {
-  const y = ORRERY_INSERT.y - 130 * easeOut(age / 0.7);
-  glow(ctx, ORRERY_INSERT.x, y, 330, '#ff8a2a', 0.55 * a);
-  ctx.globalCompositeOperation = 'source-over';
-  glow(ctx, ORRERY_INSERT.x, y + 30, 210, '#08030f', 0.5 * a);
-}
-
-/** The bird itself, over the hardware. The caller has already cut the balls out of the clip. */
-export function drawPhoenix(ctx, a, age) {
-  const x = ORRERY_INSERT.x;
-  const rise = easeOut(age / 0.7);
-  const y = ORRERY_INSERT.y - 135 * rise - 3 * Math.sin(age * 4);
-  const k = 0.55 + 0.45 * rise;
-  const spread = easeBack((age - 0.25) / 0.7);
-  const beat = Math.sin((age - PHOENIX_FLARE) * 4.2);
-  const gone = clamp01((age - PHOENIX_SCATTER) / 0.85);
-  const feathers = plumage(x, y, spread * k, beat);
-
-  ctx.globalCompositeOperation = 'source-over';
-  halo(ctx, x, y - 42 * k, easeOut((age - 0.4) / 0.55), a * (1 - gone), age);
-  // It comes apart from the wingtips inward.
-  const alphaAt = (f) => a * (1 - clamp01(gone * 1.9 - 0.9 + Math.min(1, Math.hypot(f[2] - x, f[3] - y) / 230) * 0.9));
+/**
+ * The bird, centred on its breast at (x, y). `spread` 0 folds the wings, `beat` -1..1 strokes them,
+ * `tilt` and `squash` bank it, and `gone` 0..1 takes it apart from the wingtips into stardust.
+ */
+export function drawBird(ctx, { x, y, size, tilt = 0, squash = 1, spread = 1, beat = 0, gone = 0, alpha = 1, age = 0 }) {
+  if (alpha <= 0 || size <= 0) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  ctx.scale(size * squash, size);
+  const feathers = plumage(0, 0, spread, beat);
+  // The engraved sun rises behind it as it takes off, and is left behind.
+  halo(ctx, 0, -42, easeOut((age - 0.2) / 0.5), alpha * 0.8 * (1 - clamp01((age - 1.5) / 0.5)), age);
+  const alphaAt = (f) => alpha * (1 - clamp01(gone * 1.9 - 0.9 + Math.min(1, Math.hypot(f[2], f[3]) / 230) * 0.9));
+  // On the downstroke the whole wing foreshortens a little: depth, not a flat sweep.
+  ctx.save();
+  ctx.scale(1, 1 - 0.1 * Math.max(0, beat));
   for (const f of feathers) blade(ctx, f, alphaAt(f));
-  bodyAndHead(ctx, x, y, k, a * (1 - clamp01((gone - 0.45) / 0.5)), age);
-
+  ctx.restore();
+  bodyAndHead(ctx, 0, 0, 1, alpha * (1 - clamp01((gone - 0.45) / 0.5)), age);
   ctx.globalCompositeOperation = 'lighter';
-  // The flare: one hit of light as the wings reach their full width.
-  const hit = clamp01((age - PHOENIX_FLARE + 0.12) / 0.55);
-  if (hit > 0 && hit < 1) {
-    const f = Math.sin(Math.PI * hit);
-    glow(ctx, x, y - 30, 90 + 190 * hit, '#fff0bd', 0.75 * a * f);
-    ctx.strokeStyle = withAlpha('#fff0bd', a * (1 - hit) * 0.9);
-    ctx.lineWidth = 7 * (1 - hit) + 1;
-    ctx.beginPath();
-    ctx.arc(x, y - 30, 60 + 250 * easeOut(hit), 0, TAU);
-    ctx.stroke();
-  }
-  glow(ctx, x, y - 20, 70, '#ffd65a', 0.35 * a * (1 - gone));
-  // Stardust: motes shed along the feathers, then the feathers themselves as they go.
-  const drift = Math.max(0, age - PHOENIX_SCATTER);
+  glow(ctx, 0, -20, 70, '#ffd65a', 0.35 * alpha * (1 - gone));
+  // Motes shed from the wingtips, then the feathers themselves as they go.
   feathers.forEach((f, i) => {
-    for (let j = 0; j < 3; j++) {
-      const along = 0.45 + j * 0.27;
-      const seed = Math.abs(Math.sin(i * 17.3 + j * 5.1));
-      const shed = (age * (0.5 + seed) + seed * 7) % 1;
-      const loose = drift * (0.5 + seed);
-      const px = f[0] + (f[2] - f[0]) * along + Math.sin(i + j + age * 2) * (6 + 60 * loose) * (seed - 0.3);
-      const py = f[1] + (f[3] - f[1]) * along - (drift ? 120 * loose * loose + 20 * loose : 26 * shed);
-      const al = a * (drift ? clamp01(gone * 3) * (1 - clamp01(gone - 0.35) * 1.4) : (i + j) % 4 === 0 ? 0.8 * (1 - shed) : 0);
-      if (al <= 0.02) continue;
-      const r = (1.6 + 3.2 * seed) * (drift ? 1.2 - gone * 0.7 : 1);
-      if (seed > 0.72) {
-        star(ctx, px, py, r * 2, 4, 0.22);
-        ctx.fillStyle = withAlpha('#fffbe6', al);
-        ctx.fill();
-      } else glow(ctx, px, py, r * 2.4, seed > 0.4 ? '#ffd65a' : '#ff7a2a', al);
-    }
+    const seed = Math.abs(Math.sin(i * 17.3));
+    const along = 0.5 + seed * 0.5;
+    const shed = (age * (0.5 + seed) + seed * 7) % 1;
+    const al = alpha * (gone ? clamp01(gone * 3) * (1 - clamp01(gone - 0.35) * 1.4) : i % 4 === 0 ? 0.8 * (1 - shed) : 0);
+    if (al <= 0.02) return;
+    const px = f[0] + (f[2] - f[0]) * along + Math.sin(i + age * 2) * (6 + 90 * gone) * (seed - 0.3);
+    const py = f[1] + (f[3] - f[1]) * along + (gone ? -110 * gone * gone : 26 * shed);
+    const r = (1.8 + 3.2 * seed) * (1 - gone * 0.5);
+    if (seed > 0.72) {
+      star(ctx, px, py, r * 2, 4, 0.22);
+      ctx.fillStyle = withAlpha('#fffbe6', al);
+      ctx.fill();
+    } else glow(ctx, px, py, r * 2.4, seed > 0.4 ? '#ffd65a' : '#ff7a2a', al);
   });
+  ctx.restore();
 }

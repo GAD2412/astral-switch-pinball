@@ -20,7 +20,6 @@ export class Effects {
     this.rand = Math.random;
     this.trails = new Map();
     this.shake = 0;
-    this.flash = null;
     this.align = null;
     /** The achievement celebrations (see celestial-resonance.js). */
     this.resonance = new Resonance({ reducedMotion });
@@ -75,10 +74,6 @@ export class Effects {
     this.shake = Math.max(this.shake, amount);
   }
 
-  screenFlash(color, life = 0.5) {
-    this.flash = { color, life: this.reduced ? life / 2 : life, age: 0 };
-  }
-
   update(dt, balls) {
     this.resonance.update(dt);
     if (this.align && (this.align.age += dt) > 3.2) this.align = null;
@@ -99,10 +94,6 @@ export class Effects {
     for (const b of this.beams) b.age += dt;
     this.beams = this.beams.filter((b) => b.age < b.life);
     this.shake = Math.max(0, this.shake - dt * 30);
-    if (this.flash) {
-      this.flash.age += dt;
-      if (this.flash.age > this.flash.life) this.flash = null;
-    }
     const live = new Set();
     for (const b of balls) {
       live.add(b.id);

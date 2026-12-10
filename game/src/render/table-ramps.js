@@ -3,6 +3,7 @@
 
 import { RAMPS, RAMP_HALF_WIDTH, TABLE_H, TABLE_W, channelRails } from '../table/table-layout.js';
 import { C, font, makeCanvas, smoothPath, spacedText, withAlpha } from './palette.js';
+import { face } from './solids.js';
 
 const RAMP_TINT = { orrery: C.brass, telescope: C.teal, solar: C.solar, lunar: C.lunar, deep: C.deep };
 
@@ -24,7 +25,9 @@ function along(line, step) {
   return out;
 }
 
-const RAMP_LIFT = { x: 7, y: 10 };
+const RAMP_LIFT = { x: 14, y: 22 };
+/** Height of a channel ramp's clear side walls. */
+const WALL_H = 13;
 
 /**
  * The raised layer, drawn above floor balls. The Orrery and Telescope ramps are plastic channels
@@ -41,7 +44,7 @@ export function paintRamps(scale = 1) {
     ctx.save();
     ctx.translate(RAMP_LIFT.x, RAMP_LIFT.y);
     smoothPath(ctx, line);
-    ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
     ctx.lineWidth = width;
     ctx.stroke();
     ctx.restore();
@@ -141,6 +144,20 @@ export function paintRamps(scale = 1) {
     ctx.lineWidth = RAMP_HALF_WIDTH;
     ctx.stroke();
     const { left, right } = channelRails(line, RAMP_HALF_WIDTH);
+    // Clear tinted walls standing on both edges, lit along their lips.
+    for (const rail of [left, right]) {
+      for (let i = 0; i + 1 < rail.length; i++) face(ctx, ...rail[i], ...rail[i + 1], WALL_H, withAlpha(tint, 0.13));
+      ctx.save();
+      ctx.translate(0, -WALL_H);
+      smoothPath(ctx, rail);
+      ctx.strokeStyle = withAlpha(tint, 0.75);
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+    }
     for (const rail of [left, right]) {
       for (const [w, col] of [[6, '#090912'], [4, '#9aa1b2'], [2.2, '#e6e9f0'], [0.9, 'rgba(255,255,255,0.95)']]) {
         smoothPath(ctx, rail);
