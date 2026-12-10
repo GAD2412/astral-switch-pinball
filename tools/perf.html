@@ -46,7 +46,10 @@ for (const [name, make] of Object.entries(SITUATIONS)) {
     for (let i = 0; i < 12; i++) autoplayStep(s, bot, DT);
     const t1 = performance.now();
     // Stress the effects as the game does on events.
-    for (const c of s.cues) if (c.type === 'bumper' || c.type === 'jackpot' || c.type === 'event') { fx.sparks(264, 300, '#ffb547', 30, 300); fx.ring(264, 300, '#fff', 60, 0.5); }
+    for (const c of s.cues) {
+      if (c.type === 'bumper' || c.type === 'jackpot' || c.type === 'event') { fx.sparks(264, 300, '#ffb547', 30, 300); fx.ring(264, 300, '#fff', 60, 0.5); fx.flare(264, 300, '#ffb547', 120, 0.45); }
+      else if (c.x !== undefined) fx.flare(c.x, c.y, '#ffe9b0', 56, 0.2);
+    }
     s.cues = [];
     fx.update(1 / 60, s.machine.world.balls);
     renderer.draw(ctx, s, fx, s.time, null);

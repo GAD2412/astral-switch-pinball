@@ -13,7 +13,7 @@ import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
 import { GameSession, fmt, makeRng } from './rules/game-session.js';
 import { RecordsStore } from './rules/records-store.js';
-import { BUMPERS, KICKBACK, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
+import { BUMPERS, DROP_TARGETS, KICKBACK, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
 
 const ROUTE_C = { solar: C.solar, lunar: C.lunar, deep: C.deep };
 /** Bumper identities: Mars a hot ember spark, Jupiter a broad banded double ring, Saturn pale gold. */
@@ -133,10 +133,26 @@ function present(cues, withSound = true) {
           effects.flare(c.x, c.y, c.type === 'drop' ? C.rose : C.teal, 40, 0.2);
         }
         break;
+      case 'bank': {
+        // Target-bank completion: light runs up the three comets, then out to the kickback it armed.
+        for (const t of DROP_TARGETS) {
+          effects.flare(t.x, t.y, C.solar, 56, 0.45);
+          effects.ring(t.x, t.y, '#fff3d6', 30, 0.5);
+          effects.sparks(t.x, t.y, C.solar, 10, 260);
+        }
+        const mid = DROP_TARGETS[1];
+        if (c.kickback) effects.beam([[mid.x, mid.y], [KICKBACK.x, KICKBACK.y - 64]], C.solar, 0.7);
+        effects.float(mid.x, mid.y - 52, `COMET BANK  +${fmt(c.v)}`, '#ffe1a0', true);
+        effects.bang(3);
+        break;
+      }
       case 'rampEnter':
         if (c.x !== undefined) {
-          effects.flare(c.x, c.y - 10, c.id === 'telescopeMouth' ? C.teal : C.brassHi, 54, 0.26);
-          effects.ring(c.x, c.y - 6, '#ffffff', 30, 0.3);
+          const col = c.id === 'telescopeMouth' ? C.teal : C.brassHi;
+          effects.flare(c.x, c.y - 10, col, 96, 0.42);
+          effects.ring(c.x, c.y - 6, '#ffffff', 42, 0.36);
+          effects.ring(c.x, c.y - 6, col, 62, 0.46);
+          effects.sparks(c.x, c.y - 6, col, 12, 240);
         }
         break;
       case 'route': {

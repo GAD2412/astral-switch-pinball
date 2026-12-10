@@ -142,6 +142,11 @@ export class SoundSynth {
         this.noise(0.12, { vol: 0.3, freq: 500, q: 1, type: 'lowpass' });
         this.tone(this.note(8), 0.2, { type: 'triangle', vol: 0.14 });
         break;
+      case 'bank':
+        // The whole Comet bank down: a thump and a quick climb, bigger than one target.
+        this.noise(0.25, { vol: 0.35, freq: 260, q: 0.8, type: 'lowpass' });
+        [3, 7, 10, 15].forEach((k, i) => this.tone(this.note(k), 0.35, { type: 'triangle', vol: 0.13, when: i * 0.06 }));
+        break;
       case 'standup':
         if (!this.ok('standup', 0.05)) return;
         this.noise(0.04, { vol: 0.2, freq: 2000, q: 3 });

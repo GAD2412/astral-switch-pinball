@@ -57,6 +57,7 @@ Same 100-seed Chrome cohort (limit 2400): all 27 metric fields are identical to 
 (`metrics-v31-chrome-final.json` vs `metrics-v3-chrome-final.json`, wall time aside), as expected:
 V3.1 changes the results screen, art and effect light, not physics, rules or scoring.
 
-Frame timing (`perf-v31-chrome.json`, render p99 ms, V3 → V3.1): ordinary 3.1 → 3.3, multiball 3.3 → 3.3,
-eclipse 3.1 → 3.2, finale 3.2 → 3.5. Physics p99 ≤ 0.8 ms. rAF interval p99 16.8 ms in all four.
-Dossier: 1,389,264 bytes (limit 1,572,864), identical across two `main.ts` runs.
+Frame timing (`perf-v31-chrome.json`, with the impact flares drawn by the harness): render p99 ms
+ordinary 3.1, multiball 3.0, eclipse 3.1, finale 3.2 (V3: 3.1 / 3.3 / 3.1 / 3.2). Physics p99 ≤ 0.8 ms.
+rAF interval p99 16.8 ms in all four. Dossier: 1,389,622 bytes (limit 1,572,864), identical across two
+`main.ts` runs.

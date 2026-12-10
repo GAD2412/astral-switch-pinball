@@ -162,3 +162,13 @@ test('presentation cues carry positions but never change the game', () => {
   assert.ok(hits > 0);
   assert.deepEqual(run(), [score, hits]);
 });
+
+test('completing the Comet bank raises one bank cue carrying its real award', () => {
+  const s = new GameSession({ seed: 7 });
+  const before = s.score;
+  s.onCometBank();
+  const bank = s.cues.filter((c) => c.type === 'bank');
+  assert.equal(bank.length, 1);
+  assert.ok(bank[0].v > 0 && bank[0].v <= s.score - before);
+  assert.equal(bank[0].kickback, true);
+});

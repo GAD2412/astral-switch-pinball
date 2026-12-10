@@ -156,7 +156,9 @@ games never write to either, and the card says so instead of showing empty panel
 - A cached glass layer adds the cabinet's depth: shadow falling in from the rails and a soft sheen.
 - Impacts now answer by size: a bumper, a flipper strike, a slingshot, a target or a ramp entrance
   each flashes light on the playfield where it happened; multiball release lights the cradle and
-  runs a beam to the plunger lane. Ordinary hits stay local; only major events reach the whole table.
+  runs a beam to the plunger lane. Completing the Comet bank lights all three targets, names the
+  award and runs a beam to the kickback it arms, with its own sound. Ordinary hits stay local; only
+  major events reach the whole table.
 - `node tools/record-clip.mjs <seed> <start> <seconds> <out>` steps a seeded demo replay one frame at
   a time through the real engine and renders an mp4 and a contact sheet (review tooling only).
 

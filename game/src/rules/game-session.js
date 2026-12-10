@@ -377,12 +377,13 @@ export class GameSession {
   }
 
   onCometBank() {
-    this.add(SCORE.dropBank);
+    const v = this.add(SCORE.dropBank);
     if (!this.kickback && !this.finale) {
       this.kickback = true;
       this.say('KICKBACK LIT', 'the left outlane will throw one ball back', '#ffb547');
       this.cue('kickbackLit');
     } else this.say('COMET BANK', '', '#ffb547');
+    this.cue('bank', { v, kickback: this.kickback });
     const p = this.progress;
     if (!p.has('solarPhoenix', 'comets')) this.light('solarPhoenix', 'comets');
     this.maybeRadiant();
