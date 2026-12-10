@@ -2,20 +2,20 @@
 // Physics and rules run at a fixed 720 Hz whatever the display's frame rate; rendering
 // interpolates nothing and simply draws the latest state.
 
-import { SoundSynth } from './audio/sound-synth.js';
-import { makeAutoplay, autoplayStep } from './demo/autoplay-player.js';
-import { SCENARIOS } from './demo/screenshot-scenarios.js';
-import { KeyboardControls } from './input/keyboard-controls.js';
+import { GameSession, fmt, makeRng } from './rules/game-session.js';
+import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
+import { CODEX_PAGES, drawCodex } from './render/codex-screen.js';
+import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
+import { RecordsStore } from './rules/records-store.js';
+import { BUMPERS, DROP_TARGETS, KICKBACK, MERIDIAN, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
 import { PHYSICS } from './physics/physics-world.js';
 import { Effects } from './render/ball-and-effects.js';
 import { MAJOR } from './render/celestial-resonance.js';
 import { C } from './render/palette.js';
-import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
-import { CODEX_PAGES, drawCodex } from './render/codex-screen.js';
-import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
-import { GameSession, fmt, makeRng } from './rules/game-session.js';
-import { RecordsStore } from './rules/records-store.js';
-import { BUMPERS, DROP_TARGETS, KICKBACK, MERIDIAN, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
+import { KeyboardControls } from './input/keyboard-controls.js';
+import { SoundSynth } from './audio/sound-synth.js';
+import { makeAutoplay, autoplayStep } from './demo/autoplay-player.js';
+import { SCENARIOS } from './demo/screenshot-scenarios.js';
 
 const ROUTE_C = { solar: C.solar, lunar: C.lunar, deep: C.deep };
 /** Bumper identities: Mars a hot ember spark, Jupiter a broad banded double ring, Saturn pale gold. */
@@ -366,8 +366,9 @@ function runScenario(name) {
   }
   state = session.over ? 'over' : 'shot';
   // ?codex=1..3 holds that Codex plate over the replayed moment.
-  if (params.get('codex')) {
-    codexPage = Math.max(0, Math.min(CODEX_PAGES.length - 1, Number(params.get('codex')) - 1));
+  const plate = Number(params.get('codex') ?? sc.codex);
+  if (plate) {
+    codexPage = Math.max(0, Math.min(CODEX_PAGES.length - 1, plate - 1));
     state = 'codex';
   }
   time = session.time;

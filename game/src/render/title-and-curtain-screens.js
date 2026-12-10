@@ -242,7 +242,7 @@ export function drawGameOver(ctx, session, records, time, isRecord) {
   const lap = t.skies > 0 ? session.progress.restoredCount() : 0;
   const rows = [
     ['BEST COMBO', `×${t.bestCombo}`], ['MAJOR SHOTS', t.shots], ['MULTIBALLS', t.multiballs], ['SYZYGIES', t.syzygies],
-    ['JACKPOTS', t.jackpots], ['SUPER JACKPOTS', t.supers], ['FINALE', FINALE_STAGE[t.finale]],
+    ['JACKPOTS', t.meridian ? `${t.jackpots}  (${t.meridian} MERIDIAN)` : t.jackpots], ['SUPER JACKPOTS', t.supers], ['FINALE', FINALE_STAGE[t.finale]],
     [t.skies > 0 ? 'SKIES RESTORED' : 'CONSTELLATIONS', t.skies > 0 ? `${t.skies}${lap ? `  (+${lap} of 5 in the next sky)` : ''}` : `${t.restored.size} of 5`],
   ];
   rows.forEach(([k, v], i) => {

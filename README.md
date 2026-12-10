@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![A Syzygy during Twin Moon Multiball, the jackpot arrows lit](screenshots/1-cover.jpg)
+![A ball waiting in the Meridian cradle: STABILIZE or SURGE](screenshots/1-cover.jpg)
 
 ## The idea: you steer the ball's route
 
@@ -27,6 +27,26 @@ fires, so multiball stays predictable. Each route is a different physical path, 
 **Syzygy**: complete different routes one after another (within 15 s of play) for ×2, then ×3, and
 all three for a Syzygy award. Repeating a route restarts the chain, so the best play keeps turning
 the switch.
+
+## The Meridian Gate: open it, then choose your course
+
+Three different major shots (either orbit, Orrery Ramp, Telescope Ramp) fill three latch lamps and
+the two ALIGN targets swing apart into a gate on the centre lane. Shoot through it and the ball waits
+in the cradle while you pick with a flipper:
+
+| Course | What happens | Why take it |
+|---|---|---|
+| **◀ STABILIZE** (default) | the ball rides back down the left inlane | ball save, the Kickback lit, the switch turned to what your goal needs |
+| **SURGE ▶** | the ball is thrown to the top and the gate shuts | one ramp or orbit within 20 s reopens it; a second pass collects the Meridian Jackpot |
+
+Rules in `game/src/rules/meridian.js`, mechanism in `game/src/table/meridian-gate.js`, measurements
+in `docs/meridian-gate.md`.
+
+## Observatory Codex and camera
+
+**H** on the title or pause screen opens the Codex: the live table with every shot numbered, the five
+constellations and the modes, and the points and controls, all read from the rules' own constants.
+**C** switches between the tilted cabinet view and a flat top-down view.
 
 ## Astral Flow: the table tells you what to shoot
 

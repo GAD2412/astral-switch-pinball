@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 const base = process.argv[2] ?? 'http://localhost:8080/';
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const shots = JSON.parse(readFileSync(new URL('../shots.json', import.meta.url), 'utf8'));
-const outDir = fileURLToPath(new URL('../screenshots/', import.meta.url));
+// Optional: another shot list and output folder, for comparing candidate sets.
+const shots = JSON.parse(readFileSync(process.argv[4] ?? new URL('../shots.json', import.meta.url), 'utf8'));
+const outDir = process.argv[3] ? join(process.argv[3], '/') : fileURLToPath(new URL('../screenshots/', import.meta.url));
 mkdirSync(outDir, { recursive: true });
 
 const port = 9333;

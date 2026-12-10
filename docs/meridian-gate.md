@@ -46,6 +46,27 @@ Gate shot window from a cradled flipper: 30 ms left, 38 ms right (Orrery Ramp: 3
 All limits above hold. Two things moved the other way: median score under STABILIZE is 7.6% lower
 than V3.3 and fewer games reach multiball (39 against 42).
 
+## Further cohorts, run after the limits were fixed
+
+Bot never chooses (STABILIZE). V3.3 → gate build.
+
+| Measure | Node, seeds 101–200 | Node, seeds 201–700 | Chrome, seeds 1–100 |
+|---|---:|---:|---:|
+| Median ball life (s) | 50.5 → 66.1 | 52.4 → 58.3 | 57.1 → 51.9 |
+| Median game time (s) | 363 → 372 | 343 → 365 | 323 → 381 |
+| Major shots per ball | 27.5 → 28.5 | 26.1 → 27.0 | 22.9 → 26.9 |
+| Outlane drains per minute | 0.43 → 0.40 | 0.46 → 0.42 | 0.54 → 0.45 |
+| Stuck-ball rescues | 196 → 17 | 918 → 87 | not counted |
+| Multiball reached (share of games) | 35% → 30% | 35% → 33% | 34% → 33% |
+| Median time to multiball (s) | 269 → 289 | 226 → 258 | 175 → 261 |
+| Constellations restored, mean | 2.24 → 2.12 | 2.25 → 2.21 | 2.22 → 2.08 |
+| Median score (millions) | 5.38 → 4.49 | 4.62 → 4.85 | 5.46 → 3.91 |
+
+The limits hold in all three. What gets worse: multiball arrives later and in fewer games, and
+slightly fewer constellations are restored. Score has no stable direction in the median (−28% to
++5%), but over the 500 seeds the mean is 13% lower (8.12 → 7.06 million), almost all of it multiball
+jackpots (4.2 → 2.8 per game). The cause of that has not been established.
+
 ## Two faults found by measuring
 
 - The moved targets made a corner against each ramp flank. V3.3 already had it (the ball search

@@ -38,6 +38,10 @@ const WANT = {
   finaleLate: (s) => s.finale && (s.finale.phase === 'restore' || s.finale.phase === 'final') && s.liveBalls().length >= 3,
   // V3 combo: a combo of three or more just made.
   combo: (s) => s.combo.count >= 2 && s.callouts.some((c) => c.t > 0.2 && c.t < 0.9 && /COMBO/.test(c.text)) && onRamp(s),
+  // V4 Meridian: a ball in the cradle, the course plate up, the game already deep enough to read.
+  meridian: (s) => s.meridian.choosing() && s.meridian.choice < 3 && s.meridian.choice > 1.5 && s.progress.restoredCount() >= 2,
+  // V4 multiball with the gate's dial lit by earlier shots: three balls well apart.
+  moons: (s) => s.multiball && !s.finale && s.machine.world.balls.filter((b) => b.active && b.y > 120).length >= 3 && s.score > 3e6 && s.callouts.some((c) => shown(c) && /JACKPOT|MULTIBALL/.test(c.text)),
   // Kickback: the Comet Kickback has just returned a ball from the left outlane.
   kickback: (s) => s.machine.sinceStruck('kickback') > 0.05 && s.machine.sinceStruck('kickback') < 0.25,
 };

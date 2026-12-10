@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=cover" },
-  { "name": "2-strategy.jpg", "query": "?shot=strategy" },
-  { "name": "3-spectacle.jpg", "query": "?shot=spectacle" },
-  { "name": "4-progress.jpg", "query": "?shot=progress" }
+  { "name": "2-multiball.jpg", "query": "?shot=multiball" },
+  { "name": "3-codex.jpg", "query": "?shot=codex" },
+  { "name": "4-summary.jpg", "query": "?shot=summary" }
 ]

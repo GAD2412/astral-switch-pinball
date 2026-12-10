@@ -7,13 +7,12 @@
 // reports moments that show each part of the game.
 
 export const SCENARIOS = {
-  // Syzygy in Twin Moon Multiball: the Orrery swings into line, both jackpot arrows lit in gold.
-  cover: { seed: 98, until: 146.75 },
-  // A route decision: a moon locked, the Syzygy chain at ×2, the switch on a route the chain holds,
-  // so the ALIGN insert lights in SOLAR and only the ALIGN target that turns there stays lit.
-  strategy: { seed: 36, until: 141.6667 },
-  // The Eclipse super jackpot just paid: the corona over the orrery, 2,000,000 on the plate.
-  spectacle: { seed: 12, until: 298.9 },
-  // The end of the same game: the finale won, all five constellations restored, the results card.
-  progress: { seed: 12, until: 2400 },
+  // The signature moment: a ball in the Meridian cradle, STABILIZE or SURGE, four constellations lit.
+  cover: { seed: 13, until: 757.4333 },
+  // Twin Moon Multiball: three balls, jackpots lit on both ramps and the cradle.
+  multiball: { seed: 28, until: 460.2 },
+  // The in-game handbook: constellations, the Meridian Gate, routes and events.
+  codex: { seed: 13, until: 757.4333, codex: 2 },
+  // The end of a long game: the results card with its own tally.
+  summary: { seed: 15, until: 2400 },
 };
