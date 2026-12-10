@@ -3,7 +3,7 @@
 // These are GameSession methods, kept here by responsibility.
 
 import { SCORE } from './scoring.js';
-import { ECLIPSE_TIME, fmt, setTimeoutFree } from './session-shared.js';
+import { COMPASS, ECLIPSE_TIME, fmt, setTimeoutFree } from './session-shared.js';
 
 export const eventRules = {
   checkEclipse() {
