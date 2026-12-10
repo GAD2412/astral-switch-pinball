@@ -67,6 +67,14 @@ slightly fewer constellations are restored. Score has no stable direction in the
 +5%), but over the 500 seeds the mean is 13% lower (8.12 → 7.06 million), almost all of it multiball
 jackpots (4.2 → 2.8 per game). The cause of that has not been established.
 
+## In the real page, with real key events
+
+`tools/play-keys.mjs` plays in headless Chrome: the demo player's flip rule reads ball positions to
+time keys, every input is a key event, no state is written. In one game the gate opened at 25 s,
+caught at 62 s (SURGE chosen with M, doors reopened 3 s later) and caught again at 116 s (STABILIZE
+chosen with Z, 10 s ball save). The player does not aim, so no Meridian Jackpot came of it; that is
+covered only by the engine test and the seeded cohorts. No person has playtested the gate.
+
 ## Two faults found by measuring
 
 - The moved targets made a corner against each ramp flank. V3.3 already had it (the ball search
