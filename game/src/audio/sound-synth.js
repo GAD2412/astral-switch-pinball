@@ -172,6 +172,19 @@ export class SoundSynth {
         if (!this.ok('clack', 0.04)) return;
         this.noise(0.03, { vol: Math.min(0.3, cue.speed / 3000), freq: 3600, q: 5 });
         break;
+      case 'latch':
+        // One brass bolt drawn: the pitch climbs with each latch.
+        this.noise(0.05, { vol: 0.3, freq: 900, q: 5 });
+        this.tone(this.note(3 + cue.n * 3), 0.25, { type: 'triangle', vol: 0.14, when: 0.03 });
+        break;
+      case 'meridianCaught':
+        this.noise(0.18, { vol: 0.35, freq: 320, q: 0.8, type: 'lowpass' });
+        [7, 11, 14].forEach((k, i) => this.tone(this.note(k), 0.7, { vol: 0.12, when: 0.08 + i * 0.09 }));
+        break;
+      case 'meridianRelease':
+        this.noise(0.4, { vol: 0.18, freq: 800, q: 0.6, type: 'lowpass' });
+        this.tone(this.note(cue.route === 'surge' ? 5 : 12), 0.5, { type: 'triangle', vol: 0.14, slide: cue.route === 'surge' ? 2.2 : 0.7 });
+        break;
       case 'switchTurn':
         for (let i = 0; i < 4; i++) this.noise(0.02, { vol: 0.18, freq: 2600, q: 6, when: i * 0.05 });
         this.tone(this.note(ROUTE_NOTE[cue.route]), 0.3, { type: 'triangle', vol: 0.12, when: 0.2 });

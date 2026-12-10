@@ -119,7 +119,9 @@ export class SceneRenderer {
         const want = session.compassOrder[session.compassStep];
         lit = !session.progress.restored('brokenCompass') && t.id === want && Math.sin(time * 8) > -0.2;
       }
-      drawStandup(ctx, t, lit, m.sinceStruck(t.id), color);
+      // The ALIGN targets slide apart with the gate that carries them.
+      const slide = t.id === 'alignBack' ? -1 : t.id === 'alignFwd' ? 1 : 0;
+      drawStandup(ctx, slide ? { ...t, x: t.x + slide * MERIDIAN.spread * m.meridian.swing } : t, lit, m.sinceStruck(t.id), color);
       if (t.id.startsWith('compass')) {
         ctx.fillStyle = withAlpha(C.parchment, 0.7);
         ctx.font = font(8, '700');
@@ -175,6 +177,8 @@ export class SceneRenderer {
     drawSwitchTurret(ctx, sw, time);
     drawSwitchPending(ctx, sw, time, still);
     if (sw.held) drawHeldBall(ctx, SWITCH.x, SWITCH.y, sw.held.r, ROUTE_COLOR[sw.route], time);
+    const mb = m.meridian.ball;
+    if (mb) drawHeldBall(ctx, mb.x, mb.y, mb.r, C.parchment, time);
     drawEventRim(ctx, session, time, still);
     ctx.drawImage(this.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);

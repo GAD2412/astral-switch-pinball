@@ -5,6 +5,7 @@
 import { FlipperBody } from '../physics/flipper-body.js';
 import { LAYER_FLOOR, PhysicsWorld, makeBall, PHYSICS } from '../physics/physics-world.js';
 import { AstralSwitch } from './astral-switch.js';
+import { MeridianGate } from './meridian-gate.js';
 import { DROP_TARGETS, FLIPPER_SPECS, PLUNGER, RAMPS, buildTableShapes } from './table-layout.js';
 
 export const CRADLE_SLOTS = [
@@ -27,6 +28,7 @@ export class TableMachine {
     this.flipperL = world.flippers[0];
     this.flipperR = world.flippers[1];
     this.switch = new AstralSwitch(world);
+    this.meridian = new MeridianGate(world);
     this.drops = DROP_TARGETS.map((t) => world.walls.find((w) => w.id === t.id));
     /** Balls held in the Moon Cradle, in the order they arrived. */
     this.cradle = [];
@@ -41,6 +43,7 @@ export class TableMachine {
     this.cradle = [];
     this.world.flippers.forEach((f) => f.reset());
     this.switch.reset('solar');
+    this.meridian.reset();
     this.raiseDrops();
     this.plunger = { pull: 0, held: false, release: 0 };
   }
@@ -147,6 +150,13 @@ export class TableMachine {
         this.world.events.push({ type: 'switchCaught', ball: e.ball, route: this.switch.route });
       }
     }
+    for (const e of this.world.events) {
+      if (e.type === 'cross' && e.id === 'meridianEntry' && e.dir === 1 && e.ball.active && this.meridian.capture(e.ball)) {
+        this.world.events.push({ type: 'meridianCaught', ball: e.ball });
+      }
+    }
+    const landed = this.meridian.update(dt);
+    if (landed) this.world.events.push({ type: 'meridianLanded', ball: landed.ball, route: landed.route });
     const sw = this.switch.update(dt);
     if (sw.turned) this.world.events.push({ type: 'switchTurned', route: sw.turned });
     if (sw.fired) this.world.events.push({ type: 'switchFired', ball: sw.fired.ball, route: sw.fired.route });

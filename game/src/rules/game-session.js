@@ -24,6 +24,7 @@ import { TableMachine } from '../table/table-machine.js';
 import { CONSTELLATIONS, ConstellationProgress } from './constellations.js';
 import { REPEAT_WINDOW, SCORE, cappedMultiplier } from './scoring.js';
 import { ComboCounter, SyzygyChain } from './syzygy-combos.js';
+import { LATCHES, Meridian } from './meridian.js';
 
 export const BALLS_PER_GAME = 3;
 const BALL_SAVE = 8;
@@ -58,6 +59,7 @@ export class GameSession {
     this.progress = new ConstellationProgress();
     this.syzygy = new SyzygyChain();
     this.combo = new ComboCounter();
+    this.meridian = new Meridian(this);
     this.practice = practice;
     /** Messages for the HUD: { text, sub, color, t, big }. */
     this.callouts = [];
@@ -70,6 +72,7 @@ export class GameSession {
     this.machine.reset();
     this.progress.reset();
     this.syzygy.reset();
+    this.meridian.reset();
     this.score = 0;
     this.ballNumber = 1;
     this.over = false;
@@ -89,7 +92,7 @@ export class GameSession {
     this.lastShot = new Map();
     this.highlight = null;
     /** What this game achieved, for the results card and the Atlas records (read only by the HUD). */
-    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0, skies: 0 };
+    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0, skies: 0, meridian: 0 };
     this.startBall();
     if (this.practice) this.applyPractice(this.practice);
   }
@@ -144,7 +147,7 @@ export class GameSession {
   }
 
   liveBalls() {
-    return this.machine.world.balls.filter((b) => b.active || b === this.machine.switch.held);
+    return this.machine.world.balls.filter((b) => b.active || b === this.machine.switch.held || b === this.machine.meridian.ball);
   }
 
   /** True when some live ball is in play (not waiting on the plunger, not held in the turret). */
@@ -185,6 +188,8 @@ export class GameSession {
     if (this.over) return;
     const f = side === 'left' ? this.machine.flipperL : this.machine.flipperR;
     if (down && !f.pressed && !this.tilted) this.cue('flipper', { side });
+    // A fresh press while the Meridian cradle holds a ball is the course choice.
+    if (down && !f.pressed && this.meridian.choosing()) this.meridian.press(side);
     f.pressed = down && !this.tilted;
   }
 
@@ -224,6 +229,7 @@ export class GameSession {
     const interactive = this.interactive();
     this.syzygy.tick(dt, interactive);
     this.combo.tick(dt, interactive);
+    this.meridian.tick(dt, interactive);
     this.tiltMeter = Math.max(0, (this.tiltMeter ?? 0) - dt * 0.8);
     for (const c of this.callouts) c.t += dt;
     this.callouts = this.callouts.filter((c) => c.t < (c.big ? 3.2 : 2.4));
@@ -295,6 +301,13 @@ export class GameSession {
       case 'switchTurned':
         this.cue('switchTurn', { route: e.route });
         break;
+      case 'meridianCaught':
+        e.ball.life = 'meridian';
+        this.meridian.onCaught();
+        break;
+      case 'meridianLanded':
+        e.ball.life = 'playfield';
+        break;
       case 'drain':
         this.onDrain(e.ball);
         break;
@@ -306,6 +319,10 @@ export class GameSession {
   onHit(e) {
     const m = this.machine;
     m.markStruck(e.id);
+    if (e.kind === 'meridian') {
+      this.meridian.onSealedHit();
+      return;
+    }
     if (e.kind === 'bumper') {
       this.bumperHits += 1;
       const pays = this.bumperHits <= 40;
@@ -498,6 +515,7 @@ export class GameSession {
   onMajorShot(kind, insert) {
     const level = this.combo.hit(insert);
     this.tally.shots += 1;
+    this.meridian.onShot(insert);
     this.tally.bestCombo = Math.max(this.tally.bestCombo, level + 1);
     const base = kind === 'orbit' ? SCORE.orbit : kind === 'orrery' ? SCORE.orreryRamp : SCORE.telescopeRamp;
     const mult = cappedMultiplier(this.radiantFactor(), this.repeatFactor(insert));
@@ -573,13 +591,18 @@ export class GameSession {
     }
   }
 
+  /** Ask the turret to end on a named route. */
+  turnSwitchTo(route) {
+    const turn = stepsTo(this.machine.switch.pendingRoute(), route);
+    if (turn !== 0) this.machine.switch.request(turn);
+  }
+
   startEclipse() {
     this.eclipsePending = false;
     if (this.progress.has('eclipseGate', 'super')) return;
     this.eclipse = ECLIPSE_TIME;
     this.light('eclipseGate', 'eclipse');
-    const turn = stepsTo(this.machine.switch.pendingRoute(), 'deep');
-    if (turn !== 0) this.machine.switch.request(turn);
+    this.turnSwitchTo('deep');
     this.say('ECLIPSE', 'the switch turns DEEP · loop it for the super jackpot', '#cb557a', true);
     this.cue('event', { name: 'eclipse' });
   }
@@ -744,6 +767,7 @@ export class GameSession {
     this.radiant = 0;
     this.eclipse = 0;
     if (this.finale) this.endFinale();
+    this.meridian.endBall();
     this.endBall();
   }
 
@@ -793,6 +817,11 @@ export class GameSession {
     if (this.multiball) return { title: 'JACKPOTS LIT', detail: 'Orrery · Telescope · Moon Cradle', inserts: ['orrery', 'telescope'] };
     if (this.radiant > 0) return { title: 'PHOENIX JACKPOT', detail: 'Telescope Ramp, every score ×2', inserts: ['telescope'] };
     if (this.eclipse > 0) return { title: 'ECLIPSE SUPER', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] };
+    const md = this.meridian;
+    if (md.choosing()) return { title: 'CHOOSE YOUR COURSE', detail: '◀ STABILIZE · SURGE ▶', inserts: [] };
+    if (md.surge > 0 && !md.charged) return { title: 'CHARGE THE GATE', detail: 'any ramp or orbit', inserts: ['orrery', 'telescope', 'leftOrbit', 'rightOrbit'] };
+    if (md.surge > 0) return { title: 'MERIDIAN SURGE', detail: `centre gate pays ${fmt(md.pot)}`, inserts: ['center'] };
+    if (md.latches.size >= LATCHES) return { title: 'MERIDIAN OPEN', detail: 'shoot the centre gate', inserts: ['center'] };
     const sw = this.machine.switch.pendingRoute();
     if (this.syzygy.routes.length > 0) {
       const missing = ROUTES.filter((r) => !this.syzygy.routes.includes(r));

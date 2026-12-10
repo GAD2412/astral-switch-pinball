@@ -68,6 +68,26 @@ export const DROP_TARGETS = [
   { id: 'comet3', x: 464, y: 490, face: [-1, 0], len: 20 },
 ];
 
+/**
+ * The Meridian Gate: two brass doors across the lane between the ALIGN arrows. Shut, they meet in
+ * a peak (a ball from above slides off, one from below bounces back). Opening, the doors retract
+ * and the ALIGN targets slide `spread` apart, which widens the lane enough to shoot: a ball that climbs
+ * through crosses the sensor into the cradle, then rides one of two rails: STABILIZE sets it down
+ * the left inlane, SURGE carries it to the planet lanes at the top of the table.
+ */
+export const MERIDIAN = {
+  hingeL: [252.8, 393.5],
+  peak: [269, 386],
+  hingeR: [285.2, 393.5],
+  spread: 6,
+  sensorY: 388,
+  cradle: [269, 350],
+  rails: {
+    stabilize: { line: [[269, 350], [214, 420], [130, 500], [76, 546], [62, 580]], speed: 620, exit: [0, 220] },
+    surge: { line: [[269, 350], [300, 296], [304, 200], [288, 128], [272, 64]], speed: 760, exit: [0, 120] },
+  },
+};
+
 /** Ramp centre lines (ramp layer), half width of the channel, and where they start and end. */
 export const RAMPS = {
   orrery: {
@@ -215,8 +235,13 @@ export function buildTableShapes() {
     const m = RAMPS[name].mouth;
     circles.push({ x: m.x - m.half - 3, y: m.y, r: 5, layers: F | R, e: 0.5, kind: 'post', id: null, enabled: true });
     circles.push({ x: m.x + m.half + 3, y: m.y, r: 5, layers: F | R, e: 0.5, kind: 'post', id: null, enabled: true });
-    wall(walls, m.x - m.half - 3, m.y, m.x - m.half - 7, m.y - 56, { r: 3, art: 'rampFlank' });
-    wall(walls, m.x + m.half + 3, m.y, m.x + m.half + 7, m.y - 56, { r: 3, art: 'rampFlank' });
+    // The flank facing the centre lane stops level with the ALIGN target beside it: any higher and
+    // the two make a corner where a slow ball sits until the ball search digs it out.
+    const inner = name === 'orrery' ? 1 : -1;
+    for (const side of [-1, 1]) {
+      const rise = side === inner ? 16 : 56;
+      wall(walls, m.x + side * (m.half + 3), m.y, m.x + side * (m.half + 3 + rise / 14), m.y - rise, { r: 3, art: 'rampFlank' });
+    }
     layerGates.push({ ax: m.x - m.half, ay: m.y - 2, bx: m.x + m.half, by: m.y - 2, nx: 0, ny: -1, from: F, to: R, id: `${name}Mouth` });
   }
 
@@ -289,6 +314,11 @@ export function buildTableShapes() {
     const h = t.len / 2;
     wall(walls, t.x + tx * h, t.y + ty * h, t.x - tx * h, t.y - ty * h, { r: 4, e: 0.35, id: t.id, kind: t.id.startsWith('comet') ? 'drop' : 'standup', art: 'target' });
   }
+
+  // The Meridian Gate's doors (the gate mechanism opens and shuts them).
+  // They come after the targets: where a door and a target meet, the target takes the contact.
+  for (const hinge of [MERIDIAN.hingeL, MERIDIAN.hingeR]) wall(walls, hinge[0], hinge[1], MERIDIAN.peak[0], MERIDIAN.peak[1], { r: 3, e: 0.35, id: 'meridianGate', kind: 'meridian', art: 'meridianDoor' });
+  lineSensors.push({ ax: MERIDIAN.hingeL[0], ay: MERIDIAN.sensorY, bx: MERIDIAN.hingeR[0], by: MERIDIAN.sensorY, nx: 0, ny: -1, layers: F, id: 'meridianEntry' });
 
   return { walls, circles, lineSensors, zoneSensors, layerGates };
 }

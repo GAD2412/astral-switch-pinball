@@ -175,7 +175,7 @@ function paintWalls(ctx) {
   ctx.restore();
 
   for (const w of shapes.walls) {
-    if (w.layers !== 1 || w.kind === 'gate' || w.kind === 'standup' || w.kind === 'drop' || w.kind === 'sling') continue;
+    if (w.layers !== 1 || w.kind === 'gate' || w.kind === 'standup' || w.kind === 'drop' || w.kind === 'sling' || w.kind === 'meridian') continue;
     switch (w.art) {
       case 'side':
       case 'apron':

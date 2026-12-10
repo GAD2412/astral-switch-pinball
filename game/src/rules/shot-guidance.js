@@ -55,6 +55,8 @@ export function shotGuide(s) {
     for (const id of ['orrery', 'telescope']) set(id, 'jackpot', Math.round(SCORE.jackpot * cappedMultiplier(rf, twin, repeatPeek(s, `jackpot-${id}`))));
   }
   if (s.radiant > 0 && !s.progress.has('solarPhoenix', 'phoenix')) set('telescope', 'jackpot', Math.round(SCORE.phoenixJackpot * rf));
+  // The Meridian Gate sits in the centre lane: during a Surge it holds the jackpot.
+  if (s.meridian.surge > 0 && s.meridian.charged) set('center', 'jackpot', Math.round(s.meridian.pot * rf));
   if (s.eclipse > 0 && pending === 'deep') set('orrery', 'super', Math.round(SCORE.eclipseSuper * rf));
   if (s.finale?.phase === 'final' && pending === 'deep') set('orrery', 'super', SCORE.finale);
 

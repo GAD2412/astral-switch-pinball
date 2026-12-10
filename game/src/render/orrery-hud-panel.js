@@ -1,6 +1,7 @@
 // The Orrery dial: the right instrument. Score and ball, the Astral Switch's route on a big
 // brass dial, the next shot in words, and the running multipliers and timers.
 
+import { CHOICE_TIME, SURGE_TIME } from '../rules/meridian.js';
 import { BALLS_PER_GAME, fmt } from '../rules/game-session.js';
 import { MULTIPLIER_CAP } from '../rules/scoring.js';
 import { SWITCH } from '../table/table-layout.js';
@@ -73,6 +74,8 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
   if (session.syzygy.left > 0 && session.syzygy.routes.length > 0) bar('SYZYGY', session.syzygy.left, 15, C.brassHi);
   if (session.radiant > 0) bar('RADIANT ×2', session.radiant, 20, C.solar);
   if (session.eclipse > 0) bar('ECLIPSE', session.eclipse, 25, C.rose);
+  if (session.meridian.choosing()) bar('CHOOSE ◀ ▶', session.meridian.choice, CHOICE_TIME, '#fff3d6');
+  if (session.meridian.surge > 0) bar('MERIDIAN SURGE', session.meridian.surge, SURGE_TIME, C.solar);
   if (session.ballSave > 0 && session.ballSaveArmed && session.interactive()) bar('BALL SAVE', session.ballSave, 12, C.lunar);
   if (session.multiball) flag(session.finale ? 'THE LAST OBSERVATORY' : 'TWIN MOON MULTIBALL', C.lunar);
   const locks = session.machine.cradle.length;
