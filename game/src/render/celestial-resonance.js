@@ -6,7 +6,7 @@
 // index (no randomness), so a replay's frames repeat.
 
 import { CONSTELLATIONS } from '../rules/constellations.js';
-import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, SWITCH, TABLE_H, TABLE_W, channelRails } from '../table/table-layout.js';
+import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, SWITCH, TABLE_H, TABLE_W, channelRails, MERIDIAN } from '../table/table-layout.js';
 import { FLOOR_FIGURES } from './celestial-engravings.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
 
@@ -37,7 +37,7 @@ const ROSE = '#ff8fb1';
 const IVORY = '#fff3c9';
 const O = ORRERY_INSERT;
 const ROUTE_ENDS = [[RAMPS.solar.exit, C.solar], [RAMPS.lunar.cradle, C.lunar], [RAMPS.deep.exit, C.deep]];
-const JACKPOT_SPOT = { orrery: [SWITCH.x, SWITCH.y], telescope: RAMPS.telescope.apex, cradle: RAMPS.lunar.cradle, deep: RAMPS.deep.exit };
+const JACKPOT_SPOT = { orrery: [SWITCH.x, SWITCH.y], telescope: RAMPS.telescope.apex, cradle: RAMPS.lunar.cradle, deep: RAMPS.deep.exit, meridian: MERIDIAN.cradle };
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const easeOut = (k) => 1 - (1 - clamp01(k)) ** 3;
@@ -92,7 +92,7 @@ export class Resonance {
         const [x, y] = JACKPOT_SPOT[c.where] ?? [O.x, O.y];
         if (c.tier === 'super') return this.show('super', { title: 'SUPER JACKPOT', sub: 'ECLIPSE BROKEN', v: c.v, x, y, color: ROSE });
         this.pulse(c.where === 'cradle' ? 'lunar' : c.where, GOLD);
-        return this.show('jackpot', { title: c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT', sub: '', v: c.v, x, y, color: c.tier === 'phoenix' ? C.solar : GOLD });
+        return this.show('jackpot', { title: c.where === 'meridian' ? 'MERIDIAN JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT', sub: '', v: c.v, x, y, color: c.tier === 'phoenix' ? C.solar : GOLD });
       }
       case 'event': {
         if (c.name === 'skill') {

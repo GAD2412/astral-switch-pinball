@@ -14,7 +14,7 @@ import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
 import { GameSession, fmt, makeRng } from './rules/game-session.js';
 import { RecordsStore } from './rules/records-store.js';
-import { BUMPERS, DROP_TARGETS, KICKBACK, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
+import { BUMPERS, DROP_TARGETS, KICKBACK, MERIDIAN, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
 
 const ROUTE_C = { solar: C.solar, lunar: C.lunar, deep: C.deep };
 /** Bumper identities: Mars a hot ember spark, Jupiter a broad banded double ring, Saturn pale gold. */
@@ -22,7 +22,7 @@ const PLANET_HIT = { mars: { spark: C.ember, ring: '#ff9a6a' }, jupiter: { spark
 /** Where each route sets the ball down, for local light. */
 const ROUTE_END = { solar: RAMPS.solar.exit, lunar: RAMPS.lunar.cradle, deep: RAMPS.deep.exit };
 /** Where each jackpot is collected. */
-const JACKPOT_AT = { orrery: [SWITCH.x, SWITCH.y], telescope: RAMPS.telescope.apex, cradle: RAMPS.lunar.cradle };
+const JACKPOT_AT = { orrery: [SWITCH.x, SWITCH.y], telescope: RAMPS.telescope.apex, cradle: RAMPS.lunar.cradle, meridian: MERIDIAN.cradle };
 
 const DT = 1 / PHYSICS.hz;
 const MAX_STEPS = Math.round(PHYSICS.hz * 0.05);
@@ -203,6 +203,18 @@ function present(cues, withSound = true) {
         effects.bang(sup ? 9 : 6);
         break;
       }
+      case 'latch':
+        effects.ring(MERIDIAN.cradle[0], MERIDIAN.cradle[1] + 27, '#ffd65a', 26 + c.n * 8, 0.45);
+        effects.sparks(MERIDIAN.cradle[0], MERIDIAN.cradle[1] + 27, '#ffd65a', 6 * c.n, 180);
+        break;
+      case 'meridianCaught':
+        effects.ring(...MERIDIAN.cradle, '#fff3d6', 70, 0.7);
+        effects.sparks(...MERIDIAN.cradle, '#ffd65a', 26, 300);
+        effects.bang(3);
+        break;
+      case 'meridianRelease':
+        effects.ring(...MERIDIAN.cradle, c.route === 'surge' ? C.solar : C.lunar, 56, 0.5);
+        break;
       case 'constellation':
         effects.screenFlash(C.solar, 0.8);
         effects.bang(5);
