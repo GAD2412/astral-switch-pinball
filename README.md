@@ -165,8 +165,8 @@ captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD 
 NOT RECORDED** because those games never reach the high-score table.
 
 The four frames: Twin Moon Multiball with a jackpot scoring (seed 5); the Phoenix Jackpot
-(seed 4); totality in the Eclipse mode (seed 76); and the results card of a long game (seed 15).
-`?shot=wizard` shows Wizard Mode, `?shot=gate` the Meridian choice and `?shot=codex` the handbook.
+(seed 4); a ball in the Meridian cradle asking STABILIZE or SURGE (seed 13); and the results card
+of a long game (seed 15). `?shot=eclipse` shows totality, `?shot=wizard` Wizard Mode and `?shot=codex` the handbook.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
 jackpots, super jackpots, how far the finale got, and each restored constellation with the gift it

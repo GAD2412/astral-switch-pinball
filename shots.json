@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=multiball" },
   { "name": "2-phoenix.jpg", "query": "?shot=phoenix" },
-  { "name": "3-eclipse.jpg", "query": "?shot=eclipse" },
+  { "name": "3-meridian-gate.jpg", "query": "?shot=gate" },
   { "name": "4-results.jpg", "query": "?shot=summary" }
 ]
