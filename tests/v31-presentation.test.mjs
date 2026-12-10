@@ -78,7 +78,7 @@ test('an unfinished game names what was not restored and does not touch the sess
 });
 
 // ---- guidance inserts and effects ------------------------------------------------------------
-import { drawGuideInsert } from '../game/src/render/table-artwork.js';
+import { drawGuideInsert } from '../game/src/render/table-inserts.js';
 import { Effects } from '../game/src/render/ball-and-effects.js';
 import { GUIDE_RANK } from '../game/src/rules/shot-guidance.js';
 import { makeRng } from '../game/src/rules/game-session.js';

@@ -6,7 +6,7 @@ import { ROUTES } from '../table/astral-switch.js';
 import { CRADLE_SLOTS } from '../table/table-machine.js';
 import { CONSTELLATIONS } from '../rules/constellations.js';
 import { shotGuide } from '../rules/shot-guidance.js';
-import { KICKBACK, MERIDIAN, RAMPS, RAMP_HALF_WIDTH, SWITCH, TABLE_H, TABLE_W } from '../table/table-layout.js';
+import { BUMPERS, DROP_TARGETS, KICKBACK, MERIDIAN, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, STANDUPS, SWITCH, TABLE_H, TABLE_W, TOP_LANES } from '../table/table-layout.js';
 import { drawFloorFigure } from './celestial-engravings.js';
 import { drawOrreryMechanism } from './orrery-mechanism.js';
 import { drawMeridian, drawMeridianChoice } from './meridian-art.js';
@@ -15,10 +15,11 @@ import { HUD, drawOrreryHud } from './orrery-hud-panel.js';
 import { TILT, blitTilted, paintTiltedRails } from './table-camera.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
 import { drawStarAtlas } from './star-atlas-panel.js';
-import {
-  BUMPERS, DROP_TARGETS, PLUNGER, SHOT_INSERTS, STANDUPS, TOP_LANES, drawDropTarget, drawFlipper, drawGuideInsert, drawMoonCradle,
-  drawPlanetBumper, drawSlingRubbers, drawStandup, drawSwitchTurret, drawTopLane, paintFloor, paintRamps,
-} from './table-artwork.js';
+import { paintFloor, drawSlingRubbers } from './table-artwork.js';
+import { paintRamps } from './table-ramps.js';
+import { drawPlanetBumper, drawFlipper, drawStandup, drawDropTarget } from './table-pieces.js';
+import { drawGuideInsert, drawTopLane } from './table-inserts.js';
+import { drawSwitchTurret, drawMoonCradle } from './table-mechanisms.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;

@@ -18,27 +18,17 @@
 //   - Ball save returns the ball to the plunger without ending any event.
 //   - A shot repeated within REPEAT_WINDOW scores half, and bumpers stop paying after 40 hits a ball.
 
-import { KICKBACK, PLUNGER } from '../table/table-layout.js';
-import { ROUTES } from '../table/astral-switch.js';
+import { PLUNGER } from '../table/table-layout.js';
 import { TableMachine } from '../table/table-machine.js';
 import { CONSTELLATIONS, ConstellationProgress } from './constellations.js';
 import { REPEAT_WINDOW, SCORE, cappedMultiplier } from './scoring.js';
 import { ComboCounter, SyzygyChain } from './syzygy-combos.js';
-import { LATCHES, Meridian } from './meridian.js';
-
-export const BALLS_PER_GAME = 3;
-export const BALL_SAVE = 8;
-export const RADIANT_TIME = 20;
-export const ECLIPSE_TIME = 25;
-export const SKILL_SHOT_TIME = 6;
-const TILT_WARNINGS = 3;
-const BALL_SEARCH = 5;
-const COMPASS = ['compassN', 'compassE', 'compassS', 'compassW'];
-const SHOT_LABEL = {
-  orbit: 'ORBIT',
-  orrery: 'ORRERY RAMP',
-  telescope: 'TELESCOPE RAMP',
-};
+import { Meridian } from './meridian.js';
+import { BALL_SEARCH, COMPASS, RADIANT_TIME, SHOT_LABEL, fmt, routeColor, setTimeoutFree, stepsTo } from './session-shared.js';
+import { ballRules } from './ball-lifecycle.js';
+import { multiballRules } from './multiball.js';
+import { eventRules } from './eclipse-and-finale.js';
+import { goalRules } from './next-goal.js';
 
 /** Small deterministic RNG (mulberry32) so a seed replays the same compass order and callouts. */
 export function makeRng(seed) {
@@ -123,29 +113,6 @@ export class GameSession {
     }
   }
 
-  startBall() {
-    const p = this.progress;
-    this.ballSave = p.restored('navigator') ? 12 : BALL_SAVE;
-    if (p.restored('solarPhoenix') && !this.kickback) {
-      this.kickback = true;
-      this.cue('kickbackLit');
-    }
-    this.ballSaveArmed = true;
-    this.tiltWarnings = 0;
-    this.tilted = false;
-    this.machine.world.tiltLocked = false;
-    this.bumperHits = 0;
-    this.skillShot = SKILL_SHOT_TIME;
-    this.skillArmed = true;
-    this.serve();
-  }
-
-  serve() {
-    const b = this.machine.serveBall();
-    b.life = 'plunger';
-    return b;
-  }
-
   liveBalls() {
     return this.machine.world.balls.filter((b) => b.active || b === this.machine.switch.held || b === this.machine.meridian.ball);
   }
@@ -196,26 +163,6 @@ export class GameSession {
   plunger(held, dt) {
     if (this.over) return;
     this.machine.setPlunger(held, dt);
-  }
-
-  nudge(dir) {
-    if (this.over || this.tilted) return;
-    this.machine.nudge(dir * 140, -90);
-    this.tiltMeter = (this.tiltMeter ?? 0) + 1;
-    this.cue('nudge');
-    if (this.tiltMeter >= 2.2) {
-      this.tiltMeter = 0;
-      this.tiltWarnings += 1;
-      if (this.tiltWarnings >= TILT_WARNINGS) {
-        this.tilted = true;
-        this.machine.world.tiltLocked = true;
-        this.say('TILT', 'flippers dead until the ball drains', '#ff6b6b', true);
-        this.cue('tilt');
-      } else {
-        this.say('DANGER', `tilt warning ${this.tiltWarnings} of ${TILT_WARNINGS - 1}`, '#ff9b6b');
-        this.cue('warning');
-      }
-    }
   }
 
   // ---- the frame ---------------------------------------------------------------------------
@@ -430,21 +377,6 @@ export class GameSession {
     if (e.id === 'kickback' && e.dir === 1) this.fireKickback(e.ball);
   }
 
-  /** The kickback arm throws a ball back up the left outlane: once per lighting, never twice for one ball. */
-  fireKickback(ball) {
-    if (!this.kickback || ball.kickedBack || this.tilted) return;
-    this.kickback = false;
-    ball.kickedBack = true;
-    const [ax, ay] = KICKBACK.aim;
-    const l = Math.hypot(ax, ay);
-    ball.vx = (ax / l) * KICKBACK.speed;
-    ball.vy = (ay / l) * KICKBACK.speed;
-    this.machine.markStruck('kickback');
-    this.add(SCORE.sling * 10);
-    this.say('KICKBACK', 'clear the Comets to relight', '#ffb547');
-    this.cue('kickback');
-  }
-
   onLayer(e) {
     if (e.dir !== 1) {
       if (e.id === 'orreryMouth' || e.id === 'telescopeMouth') e.ball.life = 'playfield';
@@ -580,94 +512,10 @@ export class GameSession {
     this.checkEclipse();
   }
 
-  checkEclipse() {
-    const p = this.progress;
-    if (p.has('eclipseGate', 'eclipse') || this.eclipse > 0) return;
-    if (p.has('eclipseGate', 'deep1') && p.has('eclipseGate', 'deep2') && p.has('eclipseGate', 'syzygy')) {
-      if (this.multiball) {
-        if (!this.eclipsePending) this.say('ECLIPSE LIT', 'starts when multiball ends', '#cb557a');
-        this.eclipsePending = true;
-      } else this.startEclipse();
-    }
-  }
-
   /** Ask the turret to end on a named route. */
   turnSwitchTo(route) {
     const turn = stepsTo(this.machine.switch.pendingRoute(), route);
     if (turn !== 0) this.machine.switch.request(turn);
-  }
-
-  startEclipse() {
-    this.eclipsePending = false;
-    if (this.progress.has('eclipseGate', 'super')) return;
-    this.eclipse = ECLIPSE_TIME;
-    this.light('eclipseGate', 'eclipse');
-    this.turnSwitchTo('deep');
-    this.say('ECLIPSE', 'the switch turns DEEP · loop it for the super jackpot', '#cb557a', true);
-    this.cue('event', { name: 'eclipse' });
-  }
-
-  /** The Moon Cradle: lock, start multiball, or (during multiball) pay a jackpot and kick out. */
-  onLunar(ball) {
-    const m = this.machine;
-    if (this.multiball) {
-      this.jackpot('cradle');
-      this.kickFromCradle(ball);
-      return;
-    }
-    ball.life = 'locked';
-    m.lockBall(ball);
-    this.add(SCORE.lock);
-    const n = m.cradle.length;
-    this.light('twinMoons', `lock${Math.min(2, n)}`);
-    this.cue('lock', { n });
-    if (n < 2) {
-      this.say('MOON LOCK 1', 'one more LUNAR shot starts multiball', '#9fd3ff', true);
-      this.serve().life = 'plunger';
-      return;
-    }
-    // The second moon: both cradle balls drop back into play and a third is fired from the plunger.
-    setTimeoutFree(this, 0.6, () => this.startMultiball(1));
-  }
-
-  kickFromCradle(ball) {
-    this.machine.lockBall(ball);
-    for (const b of this.machine.releaseCradle(1)) b.life = 'playfield';
-    this.cue('kickout');
-  }
-
-  /** Release the cradle and fire `extra` more balls from the plunger: the game's ball count is untouched. */
-  startMultiball(extra = 0) {
-    if (this.over || this.multiball) return;
-    const m = this.machine;
-    const released = m.releaseCradle();
-    for (const b of released) b.life = 'playfield';
-    for (let i = 0; i < extra; i++) {
-      setTimeoutFree(this, 0.5 + i * 1.2, () => {
-        if (this.over || !this.multiball) return;
-        this.serve();
-        setTimeoutFree(this, 0.3, () => m.autoLaunch(0.92));
-      });
-    }
-    this.multiball = true;
-    this.ballSave = Math.max(this.ballSave, 10);
-    this.ballSaveArmed = true;
-    this.light('twinMoons', 'multiball');
-    this.tally.multiballs += 1;
-    this.say('TWIN MOON MULTIBALL', 'jackpots: both ramps and the cradle', '#9fd3ff', true);
-    this.cue('event', { name: 'multiball' });
-  }
-
-  jackpot(where) {
-    // The same jackpot shot repeated inside REPEAT_WINDOW pays half: no farming the cradle.
-    const twin = this.progress.restored('twinMoons') ? 2 : 1;
-    const v = this.add(SCORE.jackpot, cappedMultiplier(this.radiantFactor(), twin, this.repeatFactor(`jackpot-${where}`)));
-    const p = this.progress;
-    if (!p.has('twinMoons', 'jackpot1')) this.light('twinMoons', 'jackpot1');
-    else if (!p.has('twinMoons', 'jackpot2')) this.light('twinMoons', 'jackpot2');
-    this.say('JACKPOT', fmt(v), '#e2f3ff', true);
-    this.cue('jackpot', { where, v });
-    this.tally.jackpots += 1;
   }
 
   light(id, node) {
@@ -686,174 +534,9 @@ export class GameSession {
 
   // ---- The Last Observatory ------------------------------------------------------------------
 
-  startFinale() {
-    if (this.finale || this.over) return;
-    this.radiant = 0;
-    this.eclipse = 0;
-    this.eclipsePending = false;
-    this.finale = { phase: 'align', shots: ['leftOrbit', 'telescope', 'rightOrbit'] };
-    this.multiball = true;
-    this.ballSave = 15;
-    this.ballSaveArmed = true;
-    const m = this.machine;
-    for (const b of m.releaseCradle()) b.life = 'playfield';
-    let feeds = Math.max(0, 4 - this.liveBalls().length);
-    const feed = () => {
-      if (feeds <= 0 || this.over) return;
-      feeds -= 1;
-      if (!m.ballOnPlunger()) {
-        const b = this.serve();
-        b.life = 'plunger';
-        setTimeoutFree(this, 0.35, () => m.autoLaunch(0.92));
-      }
-      setTimeoutFree(this, 1.4, feed);
-    };
-    feed();
-    this.say('THE LAST OBSERVATORY', 'align the switch to DEEP', '#fff3c9', true);
-    this.tally.finale = Math.max(this.tally.finale, 1);
-    this.cue('event', { name: 'finale' });
-    if (m.switch.pendingRoute() === 'deep') this.finaleAdvance();
-  }
-
-  finaleAdvance() {
-    const f = this.finale;
-    this.tally.finale = Math.max(this.tally.finale, { align: 2, restore: 3, final: 4 }[f.phase] ?? 1);
-    if (f.phase === 'align') {
-      f.phase = 'restore';
-      this.say('RESTORE THE SKY', 'Left Orbit · Telescope · Right Orbit', '#fff3c9', true);
-    } else if (f.phase === 'restore') {
-      f.phase = 'final';
-      this.say('OPEN THE DOME', 'Orrery Ramp on DEEP', '#fff3c9', true);
-    } else if (f.phase === 'final') {
-      f.phase = 'done';
-      const v = this.add(SCORE.finale);
-      this.say('THE SKY IS RESTORED', fmt(v), '#fff3c9', true);
-      this.cue('event', { name: 'finaleWon', v });
-      this.tally.finale = 5;
-      this.tally.skies += 1;
-    }
-  }
-
   // ---- drains ---------------------------------------------------------------------------------
 
-  onDrain(ball) {
-    const m = this.machine;
-    m.world.removeBall(ball);
-    ball.life = 'drained';
-    const inPlay = this.liveBalls().length;
-    if (this.ballSaveArmed && this.ballSave > 0 && !this.tilted) {
-      ball.life = 'saved';
-      this.say('BALL SAVED', '', '#9fd3ff');
-      this.cue('save');
-      const b = this.serve();
-      b.life = 'plunger';
-      if (inPlay > 0) setTimeoutFree(this, 0.4, () => m.autoLaunch(0.92));
-      return;
-    }
-    this.cue('drain', { last: inPlay === 0 });
-    if (inPlay >= 2) return;
-    if (inPlay === 1) {
-      if (this.multiball) {
-        this.multiball = false;
-        if (this.finale) {
-          this.say(this.finale.phase === 'done' ? 'FINALE COMPLETE' : 'THE DOME CLOSES', '', '#fff3c9', true);
-          this.endFinale();
-        } else this.say('MULTIBALL ENDS', '', '#9fd3ff');
-      }
-      return;
-    }
-    // Last ball gone (locked balls stay in the cradle for the next ball).
-    this.multiball = false;
-    this.radiant = 0;
-    this.eclipse = 0;
-    if (this.finale) this.endFinale();
-    this.meridian.endBall();
-    this.endBall();
-  }
-
-  endFinale() {
-    const won = this.finale?.phase === 'done';
-    this.finale = null;
-    if (won) {
-      // A new sky: constellations reset for another lap, score and ball count kept.
-      this.progress.reset();
-      this.compassOrder = this.shuffle([...COMPASS]);
-      this.compassStep = 0;
-    } else {
-      // The finale can be retried: Eclipse's super lit again so restoring it reopens the dome.
-      this.progress.lit.get('eclipseGate').delete('super');
-      this.progress.restoredAt.delete('eclipseGate');
-    }
-  }
-
-  endBall() {
-    const bonus = this.tilted ? 0 : (this.stats.ramps * SCORE.bonusPerRamp + this.stats.targets * SCORE.bonusPerTarget + this.progress.restoredCount() * SCORE.bonusPerConstellation) * this.bonusX;
-    this.score += bonus;
-    this.lastBonus = { bonus, x: this.bonusX, ball: this.ballNumber };
-    this.cue('bonus', { bonus });
-    this.stats = { ramps: 0, targets: 0 };
-    this.bonusX = 1;
-    if (this.ballNumber >= BALLS_PER_GAME) {
-      this.over = true;
-      this.cue('gameOver');
-      return;
-    }
-    this.ballNumber += 1;
-    this.say(`BALL ${this.ballNumber}`, `bonus ${fmt(bonus)}`, '#e9dcc0', true);
-    this.startBall();
-  }
-
   // ---- for the HUD -------------------------------------------------------------------------
-
-  /** The next goal, in words, for the Orrery dial. */
-  nextGoal() {
-    if (this.finale) {
-      const f = this.finale;
-      if (f.phase === 'align') return { title: 'ALIGN TO DEEP', detail: 'hit the ALIGN targets', inserts: ['center'], route: 'deep' };
-      if (f.phase === 'restore') return { title: 'RESTORE THE SKY', detail: f.shots.map(insertName).join(' · '), inserts: f.shots };
-      if (f.phase === 'final') return { title: 'OPEN THE DOME', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] };
-      return { title: 'THE SKY IS RESTORED', detail: 'keep the balls alive', inserts: [] };
-    }
-    if (this.multiball) return { title: 'JACKPOTS LIT', detail: 'Orrery · Telescope · Moon Cradle', inserts: ['orrery', 'telescope'] };
-    if (this.radiant > 0) return { title: 'PHOENIX JACKPOT', detail: 'Telescope Ramp, every score ×2', inserts: ['telescope'] };
-    if (this.eclipse > 0) return { title: 'ECLIPSE SUPER', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] };
-    const md = this.meridian;
-    if (md.choosing()) return { title: 'CHOOSE YOUR COURSE', detail: '◀ STABILIZE · SURGE ▶', inserts: [] };
-    if (md.surge > 0 && !md.charged) return { title: 'CHARGE THE GATE', detail: 'any ramp or orbit', inserts: ['orrery', 'telescope', 'leftOrbit', 'rightOrbit'] };
-    if (md.surge > 0) return { title: 'MERIDIAN SURGE', detail: `centre gate pays ${fmt(md.pot)}`, inserts: ['center'] };
-    if (md.latches.size >= LATCHES) return { title: 'MERIDIAN OPEN', detail: 'shoot the centre gate', inserts: ['center'] };
-    const sw = this.machine.switch.pendingRoute();
-    if (this.syzygy.routes.length > 0) {
-      const missing = ROUTES.filter((r) => !this.syzygy.routes.includes(r));
-      const names = missing.map((r) => r.toUpperCase()).join(' or ');
-      // The switch already points at a route the chain holds: turning it comes first.
-      if (!missing.includes(sw)) return { title: `TURN TO ${names}`, detail: `ALIGN targets, then the Orrery Ramp for SYZYGY ×${this.syzygy.routes.length + 1}`, inserts: ['center'], route: missing[0] };
-      return { title: `SYZYGY ×${this.syzygy.routes.length + 1}`, detail: `Orrery Ramp on ${sw.toUpperCase()}`, inserts: ['orrery', 'center'] };
-    }
-    const c = this.progress.focus();
-    if (!c) return { title: 'ALL RESTORED', detail: 'the dome is opening', inserts: [] };
-    const p = this.progress;
-    switch (c.id) {
-      case 'navigator': {
-        const left = c.nodes.filter((n) => !p.has(c.id, n));
-        return { title: 'THE NAVIGATOR', detail: left.map((n) => SHOT_LABEL[n]).join(' · '), inserts: left.map((n) => (n === 'orbit' ? 'leftOrbit' : n)) };
-      }
-      case 'twinMoons':
-        return sw === 'lunar'
-          ? { title: 'LOCK A MOON', detail: 'Orrery Ramp on LUNAR', inserts: ['orrery'] }
-          : { title: 'TURN TO LUNAR', detail: 'ALIGN targets, then the Orrery Ramp', inserts: ['center'], route: 'lunar' };
-      case 'solarPhoenix':
-        if (!p.has(c.id, 'solar2')) return sw === 'solar' ? { title: 'SOLAR ROUTE', detail: 'Orrery Ramp on SOLAR', inserts: ['orrery'] } : { title: 'TURN TO SOLAR', detail: 'ALIGN targets', inserts: ['center'], route: 'solar' };
-        return { title: 'COMET BANK', detail: 'drop all three Comets', inserts: ['comet'] };
-      case 'brokenCompass':
-        return { title: 'BROKEN COMPASS', detail: `hit ${this.compassOrder[this.compassStep]?.slice(7)} next`, inserts: ['compass'] };
-      case 'eclipseGate':
-        if (!p.has(c.id, 'deep2')) return sw === 'deep' ? { title: 'DEEP ROUTE', detail: 'Orrery Ramp on DEEP', inserts: ['orrery'] } : { title: 'TURN TO DEEP', detail: 'ALIGN targets', inserts: ['center'], route: 'deep' };
-        return { title: 'MAKE A SYZYGY', detail: 'three routes in a row', inserts: ['orrery', 'center'] };
-      default:
-        return { title: c.name, detail: c.hint, inserts: [] };
-    }
-  }
 
   /** Run the delayed actions queued by setTimeoutFree. */
   tickTimers(dt) {
@@ -865,26 +548,7 @@ export class GameSession {
   }
 }
 
-/** Delayed actions on the session's own clock (never wall time), so runs stay deterministic. */
-function setTimeoutFree(session, seconds, fn) {
-  (session.timers ??= []).push({ left: seconds, fn });
-}
+Object.assign(GameSession.prototype, ballRules, multiballRules, eventRules, goalRules);
 
-export function routeColor(route) {
-  return { solar: '#ffb547', lunar: '#9fd3ff', deep: '#b48cff' }[route] ?? '#ffe1a0';
-}
-
-function stepsTo(from, to) {
-  const d = (ROUTES.indexOf(to) - ROUTES.indexOf(from) + ROUTES.length) % ROUTES.length;
-  return d === 2 ? -1 : d;
-}
-
-function insertName(id) {
-  return { leftOrbit: 'Left Orbit', rightOrbit: 'Right Orbit', telescope: 'Telescope', orrery: 'Orrery' }[id] ?? id;
-}
-
-export function fmt(n) {
-  return Math.round(n).toLocaleString('en-US');
-}
-
+export { BALLS_PER_GAME, BALL_SAVE, ECLIPSE_TIME, RADIANT_TIME, SKILL_SHOT_TIME, fmt, routeColor } from './session-shared.js';
 export { PLUNGER };
