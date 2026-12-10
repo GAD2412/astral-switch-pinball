@@ -11,6 +11,7 @@ import { Effects } from './render/ball-and-effects.js';
 import { MAJOR } from './render/celestial-resonance.js';
 import { C } from './render/palette.js';
 import { SceneRenderer, VIEW_H, VIEW_W } from './render/scene-renderer.js';
+import { CODEX_PAGES, drawCodex } from './render/codex-screen.js';
 import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-screens.js';
 import { GameSession, fmt, makeRng } from './rules/game-session.js';
 import { RecordsStore } from './rules/records-store.js';
@@ -54,6 +55,9 @@ let demoBot = makeAutoplay(makeRng(97));
 let demoSeed = 11;
 let wasRecord = false;
 let titleChoice = 0;
+/** The Codex plate shown, and the screen it was opened from. */
+let codexPage = 0;
+let codexFrom = 'title';
 let acc = 0;
 let last = performance.now();
 let time = 0;
@@ -263,7 +267,15 @@ function handlePresses() {
     sound.start();
     if (code === 'KeyS') sound.toggle();
     if (code === 'KeyC') renderer.toggleCamera();
-    if (state === 'title') {
+    if (state === 'codex') {
+      if (code === 'KeyH' || code === 'Escape') state = codexFrom;
+      else if (code === 'ArrowLeft' || code === 'ArrowRight') codexPage = (codexPage + (code === 'ArrowLeft' ? CODEX_PAGES.length - 1 : 1)) % CODEX_PAGES.length;
+      else if (PRACTICE[code]) codexPage = Number(code.slice(5)) - 1;
+    } else if (code === 'KeyH' && (state === 'title' || state === 'paused')) {
+      codexFrom = state;
+      codexPage = 0;
+      state = 'codex';
+    } else if (state === 'title') {
       if (code === 'Enter' || code === 'Space') startGame();
       else if (PRACTICE[code]) startGame(PRACTICE[code]);
     } else if (state === 'play') {
@@ -320,6 +332,10 @@ function frame(now) {
 
 function draw() {
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  if (state === 'codex') {
+    drawCodex(ctx, codexPage, renderer, session, effects, time);
+    return;
+  }
   renderer.draw(ctx, session, effects, time, records);
   if (state === 'title') drawTitle(ctx, time, records, titleChoice);
   else if (state === 'paused') drawPause(ctx);
@@ -349,6 +365,11 @@ function runScenario(name) {
     if (session.over) break;
   }
   state = session.over ? 'over' : 'shot';
+  // ?codex=1..3 holds that Codex plate over the replayed moment.
+  if (params.get('codex')) {
+    codexPage = Math.max(0, Math.min(CODEX_PAGES.length - 1, Number(params.get('codex')) - 1));
+    state = 'codex';
+  }
   time = session.time;
   draw();
   // Review tooling (tools/record-clip.mjs): continue the same replay in small steps, one frame each.

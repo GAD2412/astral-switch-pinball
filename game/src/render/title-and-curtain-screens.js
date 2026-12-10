@@ -57,7 +57,10 @@ export function drawTitle(ctx, time, records, choice) {
   const blink = 0.55 + 0.45 * Math.sin(time * 4);
   ctx.fillStyle = withAlpha('#fff3d6', blink);
   ctx.font = font(20, '700');
-  spacedText(ctx, 'PRESS ENTER OR SPACE TO PLAY', CX, y0 + 340, 4);
+  spacedText(ctx, 'PRESS ENTER OR SPACE TO PLAY', CX, y0 + 332, 4);
+  ctx.fillStyle = '#ffd65a';
+  ctx.font = font(14, '700');
+  spacedText(ctx, 'H · OBSERVATORY CODEX (the table, the missions, the points)', CX, y0 + 356, 1);
   ctx.fillStyle = withAlpha(C.parchment, 0.6);
   ctx.font = font(12, '400');
   spacedText(ctx, 'PRACTICE STARTS (not recorded):', CX, y0 + 378, 2);
@@ -86,7 +89,7 @@ export function drawPause(ctx) {
   spacedText(ctx, 'PAUSED', CX, 388, 8);
   ctx.fillStyle = withAlpha(C.parchment, 0.7);
   ctx.font = font(13, '400');
-  spacedText(ctx, 'P to resume  ·  ESC to quit to the title', CX, 420, 1);
+  spacedText(ctx, 'P resume  ·  H codex  ·  ESC quit to title', CX, 420, 1);
 }
 
 const FINALE_STAGE = ['not reached', 'begun', 'aligned', 'sky restored', 'dome opened', 'WON'];

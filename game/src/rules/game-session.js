@@ -27,10 +27,10 @@ import { ComboCounter, SyzygyChain } from './syzygy-combos.js';
 import { LATCHES, Meridian } from './meridian.js';
 
 export const BALLS_PER_GAME = 3;
-const BALL_SAVE = 8;
-const RADIANT_TIME = 20;
-const ECLIPSE_TIME = 25;
-const SKILL_SHOT_TIME = 6;
+export const BALL_SAVE = 8;
+export const RADIANT_TIME = 20;
+export const ECLIPSE_TIME = 25;
+export const SKILL_SHOT_TIME = 6;
 const TILT_WARNINGS = 3;
 const BALL_SEARCH = 5;
 const COMPASS = ['compassN', 'compassE', 'compassS', 'compassW'];

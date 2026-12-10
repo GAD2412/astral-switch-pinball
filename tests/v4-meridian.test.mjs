@@ -164,3 +164,16 @@ test('multiball and the finale keep it shut; a new game resets it', () => {
   assert.equal(s.meridian.latches.size, 0);
   assert.equal(s.machine.meridian.isOpen(), false);
 });
+
+test('the Codex states the rules’ own numbers', async () => {
+  const { drawCodex } = await import('../game/src/render/codex-screen.js');
+  const texts = [];
+  const grad = { addColorStop() {} };
+  const ctx = new Proxy({}, {
+    get: (t, k) => (k in t ? t[k] : (...a) => { if (k === 'fillText') texts.push(String(a[0])); return k === 'measureText' ? { width: 10 } : grad; }),
+    set: (t, k, v) => ((t[k] = v), true),
+  });
+  for (const page of [1, 2]) drawCodex(ctx, page);
+  const all = texts.join('');
+  for (const v of [SCORE.finale, SCORE.meridianJackpot, SCORE.syzygy[3]]) assert.ok(all.includes(v.toLocaleString('en-US')), `${v} shown`);
+});
