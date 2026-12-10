@@ -3,6 +3,7 @@
 // playfield and the wire ramps) are painted once into offscreen canvases; the moving parts
 // (bumpers, flippers, targets, the Astral Switch turret, the Moon Cradle) are drawn each frame.
 
+import { paintEnamels } from './table-enamels.js';
 import { CRADLE_SLOTS } from '../table/table-machine.js';
 import {
   BUMPERS, DROP_TARGETS, FLIPPER_SPECS, KICKBACK, ORRERY_INSERT, PLUNGER, RAMPS, SIDE_BLOCK, SLINGS, RAMP_HALF_WIDTH, SHOT_INSERTS, STANDUPS, SWITCH,
@@ -42,6 +43,7 @@ export function paintFloor(scale = 1) {
   ctx.clip();
   paintSky(ctx);
   paintStarChart(ctx);
+  paintEnamels(ctx);
   paintSun(ctx);
   paintMoon(ctx);
   // General illumination: warm lamp pools under the slings, the bumper cluster and the lanes.

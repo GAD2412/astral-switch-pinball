@@ -6,7 +6,7 @@ const RIGHT = new Set(['KeyM', 'Slash', 'ShiftRight', 'ArrowRight']);
 const PLUNGE = new Set(['Space', 'ArrowDown', 'Enter']);
 const NUDGE_LEFT = new Set(['KeyX']);
 const NUDGE_RIGHT = new Set(['Period']);
-const CAPTURED = new Set([...LEFT, ...RIGHT, ...PLUNGE, ...NUDGE_LEFT, ...NUDGE_RIGHT, 'ArrowUp', 'Escape', 'KeyP', 'KeyS', 'Digit1', 'Digit2', 'Digit3']);
+const CAPTURED = new Set([...LEFT, ...RIGHT, ...PLUNGE, ...NUDGE_LEFT, ...NUDGE_RIGHT, 'ArrowUp', 'Escape', 'KeyP', 'KeyS', 'KeyC', 'Digit1', 'Digit2', 'Digit3']);
 
 export class KeyboardControls {
   constructor(target = window) {

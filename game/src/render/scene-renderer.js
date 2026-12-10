@@ -6,11 +6,13 @@ import { ROUTES } from '../table/astral-switch.js';
 import { CRADLE_SLOTS } from '../table/table-machine.js';
 import { CONSTELLATIONS } from '../rules/constellations.js';
 import { shotGuide } from '../rules/shot-guidance.js';
-import { KICKBACK, RAMPS, RAMP_HALF_WIDTH, SWITCH, TABLE_H, TABLE_W } from '../table/table-layout.js';
+import { KICKBACK, MERIDIAN, RAMPS, RAMP_HALF_WIDTH, SWITCH, TABLE_H, TABLE_W } from '../table/table-layout.js';
 import { drawFloorFigure } from './celestial-engravings.js';
 import { drawOrreryMechanism } from './orrery-mechanism.js';
+import { drawMeridian, drawMeridianChoice } from './meridian-art.js';
 import { drawBall, drawHeldBall } from './ball-and-effects.js';
-import { drawOrreryHud } from './orrery-hud-panel.js';
+import { HUD, drawOrreryHud } from './orrery-hud-panel.js';
+import { TILT, blitTilted, paintTiltedRails } from './table-camera.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
 import { drawStarAtlas } from './star-atlas-panel.js';
 import {
@@ -23,15 +25,26 @@ export const VIEW_H = 800;
 export const TABLE_X = 360;
 export const TABLE_Y = 10;
 
+/** Side panels shrink a little in the tilted view, to give the table the room. */
+const TILTED_PANEL = 0.9;
+
 export class SceneRenderer {
-  constructor(scale = 1) {
+  constructor(scale = 1, camera = 'tilted') {
     this.scale = scale;
-    this.floor = paintFloor(scale);
-    this.ramps = paintRamps(scale);
-    this.backdrop = paintBackdrop(scale);
-    this.glass = paintGlass(scale);
+    this.camera = camera;
+    // The tilted view magnifies the near end, so the table is painted with pixels to spare.
+    this.tableScale = scale * (TILT.near / TABLE_W);
+    this.floor = paintFloor(this.tableScale);
+    this.ramps = paintRamps(this.tableScale);
+    this.backdrops = { tilted: paintBackdrop(scale, true), top: paintBackdrop(scale, false) };
+    this.glass = paintGlass(this.tableScale);
+    this.flat = makeCanvas(TABLE_W * this.tableScale, TABLE_H * this.tableScale);
     this.phase = null;
     this.lastTime = 0;
+  }
+
+  toggleCamera() {
+    this.camera = this.camera === 'tilted' ? 'top' : 'tilted';
   }
 
   /** The orrery's turn: it creeps during play and spins up while an event runs. */
@@ -44,24 +57,53 @@ export class SceneRenderer {
   }
 
   draw(ctx, session, effects, time, records) {
-    ctx.drawImage(this.backdrop, 0, 0, VIEW_W, VIEW_H);
+    const tilted = this.camera === 'tilted';
+    ctx.drawImage(this.backdrops[this.camera], 0, 0, VIEW_W, VIEW_H);
     const guide = shotGuide(session);
-    drawStarAtlas(ctx, session, time);
-    drawOrreryHud(ctx, session, time, records, guide);
-    ctx.save();
+    this.panels(ctx, tilted, () => drawStarAtlas(ctx, session, time), () => drawOrreryHud(ctx, session, time, records, guide));
     const s = effects.reduced ? 0 : effects.shake;
-    ctx.translate(TABLE_X + (s ? (Math.random() - 0.5) * s : 0), TABLE_Y + (s ? (Math.random() - 0.5) * s : 0));
-    this.drawTable(ctx, session, effects, time, guide);
-    effects.resonance.drawCabinet(ctx);
-    ctx.restore();
+    const ox = s ? (Math.random() - 0.5) * s : 0;
+    const oy = s ? (Math.random() - 0.5) * s : 0;
+    if (tilted) {
+      const flat = this.flat.getContext('2d');
+      flat.setTransform(this.tableScale, 0, 0, this.tableScale, 0, 0);
+      flat.clearRect(0, 0, TABLE_W, TABLE_H);
+      this.drawTable(flat, session, effects, time, guide);
+      effects.resonance.drawCabinet(flat);
+      blitTilted(ctx, this.flat, ox, oy);
+    } else {
+      ctx.save();
+      ctx.translate(TABLE_X + ox, TABLE_Y + oy);
+      this.drawTable(ctx, session, effects, time, guide);
+      effects.resonance.drawCabinet(ctx);
+      ctx.restore();
+    }
     if (effects.flash) {
       // A brief rim of light around the table, never a veil over the play.
       const k = 1 - effects.flash.age / effects.flash.life;
-      const g = ctx.createRadialGradient(TABLE_X + TABLE_W / 2, TABLE_Y + 400, 220, TABLE_X + TABLE_W / 2, TABLE_Y + 400, 520);
+      const g = ctx.createRadialGradient(VIEW_W / 2, TABLE_Y + 400, 220, VIEW_W / 2, TABLE_Y + 400, 520);
       g.addColorStop(0, withAlpha(effects.flash.color, 0));
       g.addColorStop(1, withAlpha(effects.flash.color, 0.28 * k));
       ctx.fillStyle = g;
       ctx.fillRect(TABLE_X, TABLE_Y, TABLE_W, TABLE_H);
+    }
+  }
+
+  /** The two instruments, drawn at full size beside the flat table, a touch smaller beside the tilted one. */
+  panels(ctx, tilted, left, right) {
+    if (!tilted) {
+      left();
+      right();
+      return;
+    }
+    const k = TILTED_PANEL;
+    for (const [draw, ax] of [[left, 18], [right, HUD.x + HUD.w]]) {
+      ctx.save();
+      ctx.translate(ax, VIEW_H / 2);
+      ctx.scale(k, k);
+      ctx.translate(-ax, -VIEW_H / 2);
+      draw();
+      ctx.restore();
     }
   }
 
@@ -86,6 +128,8 @@ export class SceneRenderer {
     const still = effects.reduced;
     if (session.eclipse > 0) drawEclipseShade(ctx, session.eclipse, time, still);
     else if (session.radiant > 0) drawRadiantSun(ctx, session.radiant, time, still);
+
+    drawMeridian(ctx, session, time, still);
 
     // Astral Flow: every insert lit from the one guide the HUD also reads.
     const pending = sw.pendingRoute();
@@ -180,6 +224,7 @@ export class SceneRenderer {
     const mb = m.meridian.ball;
     if (mb) drawHeldBall(ctx, mb.x, mb.y, mb.r, C.parchment, time);
     drawEventRim(ctx, session, time, still);
+    drawMeridianChoice(ctx, session);
     ctx.drawImage(this.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);
     effects.drawOver(ctx);
@@ -552,7 +597,7 @@ function paintGlass(scale) {
   return cv;
 }
 
-function paintBackdrop(scale) {
+function paintBackdrop(scale, tilted) {
   const cv = makeCanvas(VIEW_W * scale, VIEW_H * scale);
   const ctx = cv.getContext('2d');
   ctx.scale(scale, scale);
@@ -570,6 +615,10 @@ function paintBackdrop(scale) {
   }
   glow(ctx, 640, 400, 520, '#3a2a7a', 0.35);
   // Cabinet: walnut side rails with brass trim around the table.
+  if (tilted) {
+    paintTiltedRails(ctx, C.walnutHi, C.brass);
+    return cv;
+  }
   const x0 = TABLE_X - 22;
   const x1 = TABLE_X + TABLE_W + 22;
   ctx.fillStyle = 'rgba(0,0,0,0.6)';

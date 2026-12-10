@@ -41,7 +41,7 @@ function fitCanvas() {
   return dpr;
 }
 const dpr = fitCanvas();
-const renderer = new SceneRenderer(dpr);
+const renderer = new SceneRenderer(dpr, params.get('cam') === 'top' ? 'top' : 'tilted');
 const effects = new Effects({ reducedMotion: params.get('motion') === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) });
 const sound = new SoundSynth();
 const records = new RecordsStore();
@@ -250,6 +250,7 @@ function handlePresses() {
   for (const code of keys.takePresses()) {
     sound.start();
     if (code === 'KeyS') sound.toggle();
+    if (code === 'KeyC') renderer.toggleCamera();
     if (state === 'title') {
       if (code === 'Enter' || code === 'Space') startGame();
       else if (PRACTICE[code]) startGame(PRACTICE[code]);
