@@ -9,6 +9,7 @@ import { CONSTELLATIONS } from '../rules/constellations.js';
 import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, SWITCH, TABLE_H, TABLE_W, channelRails, MERIDIAN } from '../table/table-layout.js';
 import { FLOOR_FIGURES } from './celestial-engravings.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
+import { PIECES, drawPieceFloor, drawPieceFrame, drawPieceSky, pieceFor, pieceStrength } from './set-pieces.js';
 
 /** Combo milestones, as levels: ×4 earns a light surge, ×7 the observatory's full reaction. */
 export const SURGE_LEVEL = 3;
@@ -65,6 +66,8 @@ export class Resonance {
   reset() {
     this.main = null;
     this.rails = [];
+    this.piece = null;
+    this.waiting = null;
     this.clock = 0;
     this.lastFull = -Infinity;
     this.handoff = 0;
@@ -75,6 +78,7 @@ export class Resonance {
    * award was added to the plate already up; else null, and the caller shows it in its own way.
    */
   react(c) {
+    this.stage(pieceFor(c));
     switch (c.type) {
       case 'shot': {
         const level = c.level ?? 0;
@@ -86,6 +90,7 @@ export class Resonance {
         let tier = level === FULL_LEVEL ? 'resonance' : level === SURGE_LEVEL || level > FULL_LEVEL ? 'surge' : 'combo';
         if (tier === 'resonance' && this.clock - this.lastFull < FULL_COOLDOWN) tier = 'surge';
         const full = tier === 'resonance';
+        if (full) this.stage({ kind: 'resonance', colors: [GOLD, IVORY] });
         return this.show(tier, { title: full ? 'CELESTIAL RESONANCE' : name, sub: full ? name : '', v: c.v, x: ins.x, y: ins.y, level, color: IVORY });
       }
       case 'jackpot': {
@@ -136,6 +141,18 @@ export class Resonance {
     return this.main;
   }
 
+  /** Put a set piece on stage. One more may wait its turn; a repeat jackpot never does. */
+  stage(found) {
+    if (!found) return;
+    const next = { ...found, ...PIECES[found.kind], age: 0 };
+    const now = this.piece;
+    if (now && now.age < now.dur * 0.6) {
+      const [first, second] = next.rank >= now.rank ? [next, now] : [now, next];
+      this.piece = first;
+      if (second.kind !== first.kind && second.rank > PIECES.jackpot.rank && second.rank > (this.waiting?.rank ?? 0)) this.waiting = { ...second, age: 0 };
+    } else this.piece = next;
+  }
+
   pulse(ramp, color) {
     if (!RAIL_PATHS[ramp]) return;
     this.rails = this.rails.filter((r) => r.ramp !== ramp);
@@ -149,6 +166,10 @@ export class Resonance {
     if (this.main && (this.main.age += dt) >= this.main.dur) {
       if (MAJOR.has(this.main.tier)) this.handoff = HANDOFF;
       this.main = null;
+    }
+    if (this.piece && (this.piece.age += dt) >= this.piece.dur) {
+      this.piece = this.waiting;
+      this.waiting = null;
     }
     for (const r of this.rails) r.age += dt;
     this.rails = this.rails.filter((r) => r.age < r.dur);
@@ -256,14 +277,30 @@ export class Resonance {
 
   /** A soft dark seat under a ball, so chrome never washes out against celebration light. */
   drawBacking(ctx, b) {
-    if (!this.main) return;
+    const a = Math.max(this.strength(), pieceStrength(this.piece));
+    if (!a) return;
     const g = ctx.createRadialGradient(b.x, b.y, b.r, b.x, b.y, b.r * 2.8);
-    g.addColorStop(0, `rgba(6,4,16,${0.7 * this.strength()})`);
+    g.addColorStop(0, `rgba(6,4,16,${0.7 * a})`);
     g.addColorStop(1, 'rgba(6,4,16,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.r * 2.8, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /** The set piece's floor art. Lamps, targets and bumpers are painted after it, over it. */
+  drawStage(ctx) {
+    if (this.piece) drawPieceFloor(ctx, this.piece, this.reduced);
+  }
+
+  /** The set piece's name and figure, above the hardware and cut away round `balls`. */
+  drawSky(ctx, balls) {
+    if (this.piece) drawPieceSky(ctx, this.piece, this.reduced, balls);
+  }
+
+  /** The burst around the table, in screen space; `hole` (the playfield) is left untouched. */
+  drawFrame(ctx, w, h, hole) {
+    if (this.piece) drawPieceFrame(ctx, this.piece, this.reduced, w, h, hole);
   }
 
   /** Two lights climbing the table's own side rails, outside the playfield. */
@@ -302,13 +339,13 @@ function beam(ctx, ax, ay, bx, by, color, alpha, grow) {
 }
 
 function drawShockwaves(ctx, m, a, still) {
-  const rings = m.tier === 'finale' ? 3 : 2;
-  for (let i = 0; i < rings; i++) {
-    const p = still ? (i + 1) / 4 : clamp01((m.age - i * 0.28) / 0.8);
+  // V3.2's scale again: three waves reaching across the table. It is all under the balls.
+  for (let i = 0; i < 3; i++) {
+    const p = still ? (i + 1) / 4 : clamp01((m.age - i * 0.2) / 0.9);
     if (p <= 0 || p >= 1) continue;
-    const r = 40 + 230 * (still ? p : easeOut(p));
+    const r = 40 + 330 * (still ? p : easeOut(p));
     ctx.strokeStyle = withAlpha(IVORY, a * (1 - p) * 0.85);
-    ctx.lineWidth = 5 * (1 - p) + 1;
+    ctx.lineWidth = 7 * (1 - p) + 1;
     ctx.beginPath();
     ctx.arc(O.x, O.y, r, 0, Math.PI * 2);
     ctx.stroke();

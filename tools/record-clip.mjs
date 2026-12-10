@@ -1,7 +1,7 @@
 // Review tooling, not part of the game: records a short clip of a seeded demo game from the real
 // engine. It replays the seed to `start`, then steps the same replay 1/30 s at a time, capturing
 // each frame from headless Chrome, and encodes an mp4 (ffmpeg) plus a contact sheet of the frames.
-//   node tools/record-clip.mjs <seed> <start> <seconds> <outPrefix> [baseUrl]
+//   node tools/record-clip.mjs <seed> <start> <seconds> <outPrefix> [baseUrl]   (PRACTICE=finale to replay a practice game)
 //   node tools/record-clip.mjs timeline <seed> <until>        (prints the cue stream, for finding moments)
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -49,8 +49,8 @@ try {
     console.log(cues);
   } else {
     const [seed, start, seconds, out] = args;
-    await send('Page.navigate', { url: new URL(`?shot=replay&seed=${Number(seed)}&until=${Number(start)}`, base).href });
-    for (let i = 0; i < 600 && !(await evalJs('window.__shotReady === true')); i++) await sleep(100);
+    await send('Page.navigate', { url: new URL(`?shot=replay&seed=${Number(seed)}&until=${Number(start)}${process.env.PRACTICE ? `&practice=${process.env.PRACTICE}` : ''}`, base).href });
+    for (let i = 0; i < 900 && !(await evalJs('window.__shotReady === true')); i++) await sleep(100);
     const dir = join(tmpdir(), `astral-frames-${process.pid}`);
     mkdirSync(dir, { recursive: true });
     const n = Math.round(Number(seconds) * 30);

@@ -12,7 +12,7 @@ import { drawOrreryMechanism } from './orrery-mechanism.js';
 import { drawMeridian, drawMeridianChoice } from './meridian-art.js';
 import { drawBall, drawHeldBall } from './ball-and-effects.js';
 import { HUD, drawOrreryHud } from './orrery-hud-panel.js';
-import { TILT, blitTilted, paintTiltedRails } from './table-camera.js';
+import { TILT, blitTilted, paintTiltedRails, projectRow } from './table-camera.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
 import { drawStarAtlas } from './star-atlas-panel.js';
 import { paintFloor, drawSlingRubbers } from './table-artwork.js';
@@ -72,12 +72,17 @@ export class SceneRenderer {
       this.drawTable(flat, session, effects, time, guide);
       effects.resonance.drawCabinet(flat);
       blitTilted(ctx, this.flat, ox, oy);
+      const far = projectRow(0).half;
+      const near = projectRow(1).half;
+      const bottom = TILT.y + TILT.h;
+      effects.resonance.drawFrame(ctx, VIEW_W, VIEW_H, [[TILT.cx - far + ox, TILT.y + oy], [TILT.cx + far + ox, TILT.y + oy], [TILT.cx + near + ox, bottom + oy], [TILT.cx - near + ox, bottom + oy]]);
     } else {
       ctx.save();
       ctx.translate(TABLE_X + ox, TABLE_Y + oy);
       this.drawTable(ctx, session, effects, time, guide);
       effects.resonance.drawCabinet(ctx);
       ctx.restore();
+      effects.resonance.drawFrame(ctx, VIEW_W, VIEW_H, [[TABLE_X + ox, TABLE_Y + oy], [TABLE_X + TABLE_W + ox, TABLE_Y + oy], [TABLE_X + TABLE_W + ox, TABLE_Y + TABLE_H + oy], [TABLE_X + ox, TABLE_Y + TABLE_H + oy]]);
     }
     if (effects.flash) {
       // A brief rim of light around the table, never a veil over the play.
@@ -132,6 +137,7 @@ export class SceneRenderer {
 
     drawMeridian(ctx, session, time, still);
 
+    effects.resonance.drawStage(ctx);
     // Astral Flow: every insert lit from the one guide the HUD also reads.
     const pending = sw.pendingRoute();
     for (const [id, ins] of Object.entries(SHOT_INSERTS)) {
@@ -209,6 +215,7 @@ export class SceneRenderer {
     if (guide.primary === 'telescope') drawRouteLights(ctx, RAMPS.telescope.line, guide.shots.telescope.state === 'jackpot' ? '#ffd65a' : C.teal, time + 0.23, still);
     drawMoonCradle(ctx, m.cradle, time);
     effects.resonance.drawRails(ctx);
+    effects.resonance.drawSky(ctx, floorBalls);
     for (const b of rampBalls) {
       drawRailChaser(ctx, b, sw.route);
       effects.resonance.drawBacking(ctx, b);

@@ -345,7 +345,7 @@ function draw() {
 /** ?shot=<name>: replay a recorded demo game to its moment and hold that frame. */
 function runScenario(name) {
   // ?shot=replay&seed=N&until=T replays any seeded demo game to a moment (used to pick screenshots).
-  const sc = name === 'replay' ? { seed: Number(params.get('seed')), until: Number(params.get('until')) } : SCENARIOS[name];
+  const sc = name === 'replay' ? { seed: Number(params.get('seed')), until: Number(params.get('until')), practice: params.get('practice') } : SCENARIOS[name];
   if (!sc) return false;
   session = new GameSession({ seed: sc.seed, practice: sc.practice ?? null });
   session.demo = true;
@@ -392,8 +392,8 @@ function runScenario(name) {
 }
 
 /** ?shot=timeline&seed=N&until=T: the cue stream of a replay, for finding moments to review. */
-window.__timeline = (seed, until) => {
-  const s = new GameSession({ seed });
+window.__timeline = (seed, until, practice = null) => {
+  const s = new GameSession({ seed, practice });
   s.demo = true;
   const b = makeAutoplay(makeRng(seed * 99));
   const out = [];

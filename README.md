@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![A ball waiting in the Meridian cradle: STABILIZE or SURGE](screenshots/1-cover.jpg)
+![The Phoenix Jackpot: the bird of flame rising over the observatory table](screenshots/1-cover.jpg)
 
 ## The idea: you steer the ball's route
 
@@ -155,9 +155,9 @@ the same flipper and plunger inputs a person does), replayed from its seed with 
 captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
 NOT RECORDED** because those games never reach the high-score table.
 
-The four frames: a Syzygy in Twin Moon Multiball (seed 98); a route decision with a moon locked
-and the chain at ×2 (seed 36); the Eclipse over the Sun with the super jackpot lit (seed 12); and
-the end of that same seed-12 game, where the attract player won the finale, on the results card.
+The four frames: the Phoenix Jackpot (seed 4); a ball in the Meridian cradle asking STABILIZE or
+SURGE (seed 13); Twin Moon Multiball with three balls out and a jackpot scoring (seed 5); and the
+in-game Codex. `?shot=summary` shows the results card of a long game (seed 15).
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
 jackpots, super jackpots, how far the finale got, and each restored constellation with the gift it
@@ -189,6 +189,26 @@ seat while a plate is up.
 
 All of it is painted on the floor or along the wires, under balls, flippers and ramps. Reduced
 motion keeps the plates and static light, with no travel, spin or particles.
+
+### V4: set pieces
+
+Presentation only (`game/src/render/set-pieces.js`, `phoenix-art.js`). Each special event has a shape of its own on
+the playfield and a burst in its colours around the table:
+
+| Event | On the playfield |
+|---|---|
+| Multiball | twin crescent moons on spiral arms, three ripples |
+| Jackpot | a gold sunburst and falling stars |
+| Phoenix jackpot | a Celestial Art Deco phoenix climbs out of the orrery, opens three ranks of blade feathers before a ruled sun halo, flares and scatters into stardust |
+| Solar Phoenix (Radiant) | the engraved Sun bursts across the table |
+| Constellation restored | that constellation traces itself, large |
+| Eclipse | night falls, the Moon slides across a burning Sun, the corona and diamond ring open |
+| Wizard mode | a brass armillary sphere turns round a small sun with all five figures |
+| Syzygy, super jackpot, finale won | the plates above, plus the burst (fireworks for the finale) |
+
+One piece holds the stage and one more can wait. The floor art is under the balls, the sky layer
+(figure and name) is cut away round every floor ball, and the burst is clipped outside the
+playfield. Reduced motion holds each figure still.
 
 ## V3.1 art and feel
 
