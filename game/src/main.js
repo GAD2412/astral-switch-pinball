@@ -323,8 +323,9 @@ function runScenario(name) {
   effects.rand = makeRng(sc.seed * 7 + 3);
   const bot = makeAutoplay(makeRng(sc.seed * 99));
   const steps = Math.round(sc.until * PHYSICS.hz);
-  // Long enough for the longest celebration, so a held frame shows what the live game would.
-  const tail = Math.round(2.4 * PHYSICS.hz);
+  // Longer than the full-celebration cooldown plus the longest plate, so a held frame shows exactly
+  // what the live game would at that moment.
+  const tail = Math.round(8 * PHYSICS.hz);
   for (let i = 0; i < steps; i++) {
     autoplayStep(session, bot, DT);
     if (i >= steps - tail) {
@@ -363,7 +364,7 @@ window.__timeline = (seed, until) => {
   const out = [];
   for (let i = 0, n = Math.round(until * PHYSICS.hz); i < n && !s.over; i++) {
     autoplayStep(s, b, DT);
-    for (const c of s.cues) out.push({ t: Math.round(s.time * 1000) / 1000, k: c.type, d: c.id ?? c.name ?? c.insert ?? c.where ?? c.route ?? c.tier ?? null, v: c.v ?? null, s: c.speed ?? null, l: c.level ?? null });
+    for (const c of s.cues) out.push({ t: Math.round(s.time * 1000) / 1000, k: c.type, d: c.id ?? c.name ?? c.insert ?? c.where ?? c.route ?? c.tier ?? null, v: c.v ?? null, s: c.speed ?? null, l: c.level ?? null, tier: c.tier ?? null });
     s.cues = [];
   }
   return out;

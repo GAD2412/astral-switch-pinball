@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autoplayStep, makeAutoplay } from '../game/src/demo/autoplay-player.js';
 import { PHYSICS } from '../game/src/physics/physics-world.js';
-import { HIGH_COMBO_LEVEL, MAX_MOTES, MAX_RAILS, Resonance, TIERS } from '../game/src/render/celestial-resonance.js';
+import { FULL_COOLDOWN, FULL_LEVEL, MAX_MOTES, MAX_RAILS, Resonance, SURGE_LEVEL, TIERS } from '../game/src/render/celestial-resonance.js';
 import { GameSession, makeRng } from '../game/src/rules/game-session.js';
 
 const shot = (level, insert = 'orrery', kind = 'orrery', v = 1000) => ({ type: 'shot', insert, kind, level, v });
@@ -37,8 +37,11 @@ test('each achievement cue earns its own tier; ordinary hits earn none', () => {
   assert.equal(tier({ type: 'sling' }), null);
   assert.equal(tier(shot(0)), null);
   assert.equal(tier(shot(1)), 'combo');
-  assert.equal(tier(shot(HIGH_COMBO_LEVEL - 1)), 'combo');
-  assert.equal(tier(shot(HIGH_COMBO_LEVEL)), 'resonance');
+  assert.equal(tier(shot(SURGE_LEVEL - 1)), 'combo');
+  assert.equal(tier(shot(SURGE_LEVEL)), 'surge');
+  assert.equal(tier(shot(SURGE_LEVEL + 1)), 'combo');
+  assert.equal(tier(shot(FULL_LEVEL)), 'resonance');
+  assert.equal(tier(shot(FULL_LEVEL + 1)), 'surge');
   assert.equal(tier(event('skill', 75000)), 'skill');
   assert.equal(tier(event('syzygy', 400000)), 'resonance');
   assert.equal(tier(event('multiball')), null);
@@ -58,26 +61,60 @@ test('a ramp shot lights its own rails; an orbit has none', () => {
 test('priority and duplication: the larger achievement keeps the banner, repeats do not restack', () => {
   const r = new Resonance();
   assert.ok(r.react(jackpot()));
-  assert.equal(r.react(shot(1)), null);
+  assert.deepEqual(r.react(shot(1)), { listed: true });
   assert.equal(r.main.tier, 'jackpot');
-  assert.equal(r.react(jackpot()), null, 'the same award in the same instant');
+  assert.deepEqual(r.react(jackpot()), { listed: true }, 'the same award in the same instant');
+  assert.deepEqual(r.main.also, ['COMBO ×2 +1,000'], 'and it is not listed twice');
   assert.equal(r.react(jackpot('super', 2000000)).tier, 'super');
-  assert.equal(r.react(event('syzygy', 400000)), null);
+  assert.deepEqual(r.main.also, ['JACKPOT +500,000', 'COMBO ×2 +1,000']);
+  assert.equal(r.react(event('syzygy', 400000)), null, 'a full plate: the award shows on its own');
   r.update(TIERS.super.dur + 0.01);
   assert.equal(r.main, null);
   assert.equal(r.react(shot(1)).tier, 'combo');
 });
 
-test('a jackpot paid by the combo shot names the plate; Syzygy is not displaced by a smaller combo', () => {
+test('a jackpot paid by the ×7 shot names the plate; Syzygy is not displaced by a combo', () => {
   const r = new Resonance();
-  r.react(shot(HIGH_COMBO_LEVEL, 'orrery', 'orrery', 60000));
+  r.react(shot(FULL_LEVEL, 'orrery', 'orrery', 60000));
   r.react(jackpot(undefined, 1000000));
-  assert.deepEqual([r.main.tier, r.main.title, r.main.v, r.main.sub], ['resonance', 'JACKPOT', 1000000, `COMBO ×${HIGH_COMBO_LEVEL + 1}`]);
+  assert.deepEqual([r.main.tier, r.main.title, r.main.v, r.main.sub], ['resonance', 'JACKPOT', 1000000, 'COMBO ×7']);
+  assert.deepEqual(r.main.also, ['COMBO ×7 +60,000']);
   r.reset();
   r.react(event('syzygy', 400000));
   r.update(0.2);
-  assert.equal(r.react(shot(HIGH_COMBO_LEVEL, 'orrery', 'orrery', 90000)), null);
+  assert.deepEqual(r.react(shot(SURGE_LEVEL, 'orrery', 'orrery', 90000)), { listed: true });
   assert.equal(r.main.title, 'SYZYGY');
+  assert.deepEqual(r.main.also, ['COMBO ×4 +90,000']);
+});
+
+test('a ×7 inside the cooldown gets the surge; Syzygy and the super jackpot are always full', () => {
+  const r = new Resonance();
+  assert.equal(r.react(shot(FULL_LEVEL)).tier, 'resonance');
+  r.update(TIERS.resonance.dur + 0.1);
+  assert.equal(r.react(shot(FULL_LEVEL)).tier, 'surge');
+  r.update(FULL_COOLDOWN);
+  assert.equal(r.react(shot(FULL_LEVEL)).tier, 'resonance');
+  r.update(TIERS.resonance.dur + 0.1);
+  assert.equal(r.react(event('syzygy', 400000)).tier, 'resonance');
+  r.update(TIERS.resonance.dur + 0.1);
+  assert.equal(r.react(jackpot('super', 2000000)).tier, 'super');
+});
+
+test('the next shot is ringed late in a full celebration and just after it', () => {
+  const r = new Resonance();
+  const drawn = () => {
+    const ctx = countingCtx();
+    r.drawNext(ctx, { x: 208, y: 470 });
+    return ctx.out.calls > 0;
+  };
+  r.react(event('syzygy', 400000));
+  assert.equal(drawn(), false, 'the celebration has the first moment to itself');
+  r.update(TIERS.resonance.dur * 0.6);
+  assert.equal(drawn(), true);
+  r.update(TIERS.resonance.dur);
+  assert.equal(drawn(), true, 'hand-off');
+  r.update(1);
+  assert.equal(drawn(), false);
 });
 
 test('the plate counts up to the real award and no further', () => {

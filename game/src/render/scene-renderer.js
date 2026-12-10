@@ -68,6 +68,11 @@ export class SceneRenderer {
   drawTable(ctx, session, effects, time, guide = shotGuide(session)) {
     const m = session.machine;
     const sw = m.switch;
+    // Everything on the playfield stays on it: no ring, ray or beam reaches the panels' text.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, TABLE_W, TABLE_H);
+    ctx.clip();
     ctx.drawImage(this.floor, 0, 0, TABLE_W, TABLE_H);
     const p = session.progress;
     for (const c of CONSTELLATIONS) {
@@ -141,6 +146,7 @@ export class SceneRenderer {
     const floorBalls = m.world.balls.filter((b) => b.active && b.layer !== LAYER_RAMP);
     const rampBalls = m.world.balls.filter((b) => b.active && b.layer === LAYER_RAMP);
     for (const b of floorBalls) {
+      effects.resonance.drawBacking(ctx, b);
       effects.drawTrail(ctx, b);
       drawBall(ctx, b);
     }
@@ -158,6 +164,7 @@ export class SceneRenderer {
     effects.resonance.drawRails(ctx);
     for (const b of rampBalls) {
       drawRailChaser(ctx, b, sw.route);
+      effects.resonance.drawBacking(ctx, b);
       effects.drawTrail(ctx, b);
       drawBall(ctx, b);
     }
@@ -178,6 +185,7 @@ export class SceneRenderer {
       ctx.font = font(44, '700');
       spacedText(ctx, 'TILT', 264, 560, 12);
     }
+    ctx.restore();
   }
 }
 

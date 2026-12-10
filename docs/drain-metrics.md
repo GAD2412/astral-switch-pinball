@@ -69,3 +69,11 @@ Frame timing (`perf-v32-chrome.json`, the harness keeps the finale celebration o
 run): render p99 ms ordinary 2.7, multiball 2.5, eclipse 2.8, finale 2.6 (V3.1: 3.1 / 3.0 / 3.1 /
 3.2, a difference within run-to-run noise); physics p99 ≤ 0.7 ms; rAF interval p99 16.8 ms.
 Dossier: 1,398,543 bytes (limit 1,572,864), identical across two `main.ts` runs.
+
+## V3.3 balancing
+
+Chrome 100-seed gameplay metrics (`metrics-v33-chrome.json`) equal V3.1 in every field but wall time.
+Frame timing (`perf-v33-chrome.json`, finale celebration held on screen): render p99 ms ordinary 3.1,
+multiball 2.8, eclipse 3.6, finale 3.8 (V3.2: 2.7 / 2.5 / 2.8 / 2.6); physics p99 ≤ 0.9 ms; rAF
+interval p99 16.8 ms. Dossier: 1,389,264 bytes, identical across two `main.ts` runs.
+Full-screen celebrations in 320 s demo games: seed 12 from 6 to 2, seed 98 from 15 to 1.

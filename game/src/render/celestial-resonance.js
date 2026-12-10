@@ -10,14 +10,20 @@ import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, SWITCH, T
 import { FLOOR_FIGURES } from './celestial-engravings.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
 
-/** COMBO ×4 and up is rare enough to earn the observatory's full reaction. */
-export const HIGH_COMBO_LEVEL = 3;
+/** Combo milestones, as levels: ×4 earns a light surge, ×7 the observatory's full reaction. */
+export const SURGE_LEVEL = 3;
+export const FULL_LEVEL = 6;
+/** A combo milestone this soon after a full celebration gets the surge instead: no wall of light. */
+export const FULL_COOLDOWN = 5;
+/** Seconds the next shot stays ringed after a full celebration clears. */
+const HANDOFF = 0.9;
 export const MAX_MOTES = 72;
 export const MAX_RAILS = 4;
 
 /** rank decides who keeps the banner when cues land together; dur is in seconds. */
 export const TIERS = {
   combo: { rank: 2, dur: 0.75, motes: 0 },
+  surge: { rank: 2.5, dur: 1, motes: 0 },
   skill: { rank: 3, dur: 1.1, motes: 0 },
   jackpot: { rank: 4, dur: 1.2, motes: 24 },
   resonance: { rank: 5, dur: 1.8, motes: 48 },
@@ -59,9 +65,15 @@ export class Resonance {
   reset() {
     this.main = null;
     this.rails = [];
+    this.clock = 0;
+    this.lastFull = -Infinity;
+    this.handoff = 0;
   }
 
-  /** Take one cue. Returns the new celebration when it wins the banner, else null. */
+  /**
+   * Take one cue. Returns the new celebration when it wins the plate; `{ listed: true }` when the
+   * award was added to the plate already up; else null, and the caller shows it in its own way.
+   */
   react(c) {
     switch (c.type) {
       case 'shot': {
@@ -70,8 +82,11 @@ export class Resonance {
         if (ramp) this.pulse(ramp, level ? IVORY : ramp === 'telescope' ? C.teal : C.brassHi);
         if (!level) return null;
         const ins = SHOT_INSERTS[c.insert] ?? O;
-        const high = level >= HIGH_COMBO_LEVEL;
-        return this.show(high ? 'resonance' : 'combo', { title: high ? 'CELESTIAL RESONANCE' : `COMBO ×${level + 1}`, sub: high ? `COMBO ×${level + 1}` : '', v: c.v, x: ins.x, y: ins.y, level, color: IVORY });
+        const name = `COMBO ×${level + 1}`;
+        let tier = level === FULL_LEVEL ? 'resonance' : level === SURGE_LEVEL || level > FULL_LEVEL ? 'surge' : 'combo';
+        if (tier === 'resonance' && this.clock - this.lastFull < FULL_COOLDOWN) tier = 'surge';
+        const full = tier === 'resonance';
+        return this.show(tier, { title: full ? 'CELESTIAL RESONANCE' : name, sub: full ? name : '', v: c.v, x: ins.x, y: ins.y, level, color: IVORY });
       }
       case 'jackpot': {
         const [x, y] = JACKPOT_SPOT[c.where] ?? [O.x, O.y];
@@ -96,15 +111,28 @@ export class Resonance {
   show(tier, data) {
     const t = TIERS[tier];
     const m = this.main;
+    const item = (x) => `${x.level ? `COMBO ×${x.level + 1}` : x.title} +${fmt(x.v ?? 0)}`;
     // A jackpot paid by the very shot that opened a combo resonance names the plate; the light stays.
     if (m && tier === 'jackpot' && m.tier === 'resonance' && m.level && m.age < 0.05) {
-      Object.assign(m, { title: data.title, sub: m.sub, v: data.v, level: 0 });
+      const combo = item(m);
+      Object.assign(m, { title: data.title, v: data.v, level: 0, also: [combo] });
       return m;
     }
-    if (m && m.rank > t.rank) return null;
-    // At the same rank a smaller award waits until the larger one has had half its time.
-    if (m && m.tier === tier && (data.v ?? 0) <= (m.v ?? 0) && m.age < (data.v === m.v ? 0.05 : m.dur / 2)) return null;
-    this.main = { tier, rank: t.rank, dur: t.dur, motes: this.reduced ? 0 : t.motes, age: 0, ...data };
+    if (m) {
+      const same = m.tier === tier && m.title === data.title;
+      // The same award in the same instant is one award.
+      if (same && m.v === data.v && m.age < 0.05) return { listed: true };
+      // A lesser award, or a smaller one of the same kind arriving early, is listed on the plate.
+      if (m.rank > t.rank || (m.tier === tier && (data.v ?? 0) <= (m.v ?? 0) && m.age < m.dur / 2)) {
+        if (m.also.length >= 2) return null;
+        m.also.push(item(data));
+        return { listed: true };
+      }
+    }
+    // The plate being replaced keeps its award on the new one, unless it has already been read.
+    const also = m && m.age < m.dur / 2 && !(m.tier === tier && m.title === data.title) ? [item(m), ...m.also].slice(0, 2) : [];
+    this.main = { tier, rank: t.rank, dur: t.dur, motes: this.reduced ? 0 : t.motes, age: 0, also, ...data };
+    if (MAJOR.has(tier)) this.lastFull = this.clock;
     return this.main;
   }
 
@@ -116,7 +144,12 @@ export class Resonance {
   }
 
   update(dt) {
-    if (this.main && (this.main.age += dt) >= this.main.dur) this.main = null;
+    this.clock += dt;
+    this.handoff = Math.max(0, this.handoff - dt);
+    if (this.main && (this.main.age += dt) >= this.main.dur) {
+      if (MAJOR.has(this.main.tier)) this.handoff = HANDOFF;
+      this.main = null;
+    }
     for (const r of this.rails) r.age += dt;
     this.rails = this.rails.filter((r) => r.age < r.dur);
   }
@@ -144,7 +177,8 @@ export class Resonance {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     glow(ctx, m.x, m.y, major ? 190 : 90, m.color, 0.38 * a);
-    if (m.tier === 'combo') drawComboArcs(ctx, m, a, still);
+    if (m.tier === 'combo' || m.tier === 'surge') drawComboArcs(ctx, m, a, still);
+    if (m.tier === 'surge') drawSurge(ctx, m, a, still);
     if (m.tier === 'skill') drawLance(ctx, m, a, still);
     if (m.tier === 'jackpot') drawOctagons(ctx, m, a, still);
     if (m.tier === 'super' || m.tier === 'finale') drawCorona(ctx, m, a, still);
@@ -199,23 +233,37 @@ export class Resonance {
     ctx.restore();
   }
 
-  /** After a major celebration opens, the next meaningful shot answers: rings close in on its insert. */
+  /** Once a full celebration has had its moment, the next meaningful shot answers and keeps ringing. */
   drawNext(ctx, ins) {
     const m = this.main;
-    if (!ins || !m || !MAJOR.has(m.tier) || m.age < m.dur * 0.35) return;
-    const a = this.strength();
+    const live = m && MAJOR.has(m.tier) && m.age >= m.dur * 0.45;
+    if (!ins || (!live && !this.handoff)) return;
+    const a = live ? Math.min(1, (m.age - m.dur * 0.45) / 0.15) : Math.min(1, this.handoff / 0.3);
+    const t = this.clock;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     glow(ctx, ins.x, ins.y, 46, IVORY, 0.75 * a);
     for (let i = 0; i < 2; i++) {
-      const p = this.reduced ? i / 2 : (m.age * 1.8 + i / 2) % 1;
+      const p = this.reduced ? i / 2 : (t * 1.8 + i / 2) % 1;
       ctx.strokeStyle = withAlpha(IVORY, a * p);
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(ins.x, ins.y, 54 - 34 * p, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /** A soft dark seat under a ball, so chrome never washes out against celebration light. */
+  drawBacking(ctx, b) {
+    if (!this.main) return;
+    const g = ctx.createRadialGradient(b.x, b.y, b.r, b.x, b.y, b.r * 2.8);
+    g.addColorStop(0, `rgba(6,4,16,${0.7 * this.strength()})`);
+    g.addColorStop(1, 'rgba(6,4,16,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r * 2.8, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   /** Two lights climbing the table's own side rails, outside the playfield. */
@@ -254,12 +302,13 @@ function beam(ctx, ax, ay, bx, by, color, alpha, grow) {
 }
 
 function drawShockwaves(ctx, m, a, still) {
-  for (let i = 0; i < 3; i++) {
-    const p = still ? (i + 1) / 4 : clamp01((m.age - i * 0.2) / 0.9);
+  const rings = m.tier === 'finale' ? 3 : 2;
+  for (let i = 0; i < rings; i++) {
+    const p = still ? (i + 1) / 4 : clamp01((m.age - i * 0.28) / 0.8);
     if (p <= 0 || p >= 1) continue;
-    const r = 40 + 330 * (still ? p : easeOut(p));
+    const r = 40 + 230 * (still ? p : easeOut(p));
     ctx.strokeStyle = withAlpha(IVORY, a * (1 - p) * 0.85);
-    ctx.lineWidth = 7 * (1 - p) + 1;
+    ctx.lineWidth = 5 * (1 - p) + 1;
     ctx.beginPath();
     ctx.arc(O.x, O.y, r, 0, Math.PI * 2);
     ctx.stroke();
@@ -373,6 +422,17 @@ function drawOctagons(ctx, m, a, still) {
   }
 }
 
+/** Combo ×4: one gold ring thrown from the shot that made it. */
+function drawSurge(ctx, m, a, still) {
+  const p = still ? 0.5 : clamp01(m.age / 0.55);
+  if (p >= 1) return;
+  ctx.strokeStyle = withAlpha(GOLD, a * (1 - p));
+  ctx.lineWidth = 6 * (1 - p) + 1.5;
+  ctx.beginPath();
+  ctx.arc(m.x, m.y, 30 + 110 * (still ? p : easeOut(p)), 0, Math.PI * 2);
+  ctx.stroke();
+}
+
 /** Combo: one spinning arc around the shot's insert for every link in the run. */
 function drawComboArcs(ctx, m, a, still) {
   const links = m.level + 1;
@@ -444,9 +504,12 @@ function drawBanner(ctx, m, still) {
   const value = fmt((m.v ?? 0) * (still ? 1 : 0.3 + 0.7 * easeOut(m.age / 0.4)));
   const x = O.x;
   // Low and narrow: between the slingshots and above the flipper pivots, clear of the orrery.
-  const y = major ? 643 : 652;
-  const w = major ? 268 : m.tier === 'combo' ? 204 : 240;
-  const h = major ? 72 : m.tier === 'combo' ? 48 : 54;
+  const small = m.tier === 'combo';
+  const extra = m.also.length ? 18 : 0;
+  // With a listed line the plate sits a little higher, so the flippers' pivots never cover it.
+  const y = (major ? 643 : 652) - (extra ? 3 : 0);
+  const w = extra ? 304 : major ? 268 : small ? 204 : 240;
+  const h = (major ? 72 : small ? 48 : 54) + extra;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.translate(x, y);
@@ -480,17 +543,19 @@ function drawBanner(ctx, m, still) {
   gold.addColorStop(1, C.brass);
   const line = (text, dy, size, fill, spacing) => {
     // Long titles shrink to stay inside the plate.
-    for (ctx.font = font(size, '700'); size > 8 && ctx.measureText?.(text)?.width + spacing * text.length > w - 28; ) ctx.font = font(--size, '700');
+    for (ctx.font = font(size, '700'); size > 8 && ctx.measureText?.(text)?.width + spacing * text.length > w - 44; ) ctx.font = font(--size, '700');
     ctx.fillStyle = fill;
     spacedText(ctx, text, 0, dy, spacing);
   };
+  const top = -extra / 2;
   if (major) {
-    line(m.title, -21, 16, gold, 2);
-    line(`+${value}`, 3, 27, gold, 1);
-    line(m.sub, 25, 10, C.parchment, 3);
+    line(m.title, top - 21, 16, gold, 2);
+    line(`+${value}`, top + 3, 27, gold, 1);
+    line(m.sub, top + 25, 10, C.parchment, 3);
   } else {
-    line(m.title, -h / 4, m.tier === 'combo' ? 15 : 14, m.color, 2);
-    line(`+${value}`, h / 4 - 1, m.tier === 'combo' ? 19 : 21, gold, 1);
+    line(m.title, top - (h - extra) / 4, small ? 15 : 14, m.color, 2);
+    line(`+${value}`, top + (h - extra) / 4 - 1, small ? 19 : 21, gold, 1);
   }
+  if (extra) line(m.also.join('  ·  '), h / 2 - 12, 13, '#ffffff', 0);
   ctx.restore();
 }

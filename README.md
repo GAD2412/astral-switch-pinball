@@ -154,12 +154,18 @@ unchanged. Each celebration comes from a cue the rules already raise:
 | Achievement | Reaction |
 |---|---|
 | Ramp shot | light runs along that ramp's own two wires |
-| Combo ×2–×3 | one spinning arc per link on the shot's insert, a small plate |
+| Combo ×2, ×3, ×5, ×6 | one spinning arc per link on the shot's insert, a small plate |
+| Combo ×4, ×8+ | surge: the arcs plus one gold ring |
 | Skill shot | a lance of chevrons from the plunger lane into the Orrery Ramp |
 | Jackpot / Phoenix | gold octagons from the paying shot, shards, a plate |
-| Combo ×4+ or Syzygy | Celestial Resonance: shockwaves, orbital rings, every rail, the lit constellations in turn, beams, a crescendo, and the next shot ringed |
+| Combo ×7 or Syzygy | Celestial Resonance: shockwaves, orbital rings, every rail, the lit constellations in turn, beams, a crescendo, and the next shot ringed |
 | Eclipse super jackpot | an eclipse corona over the orrery |
 | Finale | corona and resonance together |
+
+A ×7 within 5 s of a full celebration gets the surge instead. A lesser award that lands while a
+larger one holds the plate is listed on that plate, not floated over it. After a full celebration the
+next shot's insert stays ringed. Everything is clipped to the playfield, and each ball gets a dark
+seat while a plate is up.
 
 All of it is painted on the floor or along the wires, under balls, flippers and ramps. Reduced
 motion keeps the plates and static light, with no travel, spin or particles.
