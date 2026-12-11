@@ -175,11 +175,11 @@ captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD 
 NOT RECORDED** because those games never reach the high-score table.
 
 The four frames: the finale pays 10,000,000 as the five restored constellations draw across the
-table (seed 364); the close camera (**C**) as three planets are struck in Twin Moon Multiball (seed
-76); the Meridian choice in the close view, with both courses and their return paths (seed 13); and
-the results card of the game that restored the sky (seed 364). `?shot=multiball` shows the moons
-rising, `?shot=phoenix` the Phoenix Jackpot, `?shot=eclipse` totality and `?shot=wizard` Wizard
-Mode.
+table (seed 364); the Phoenix Jackpot during Twin Moon Multiball, the bird of flame climbing out of
+the orrery (seed 18); the Meridian choice in the close view, with both courses and their return paths
+(seed 13); and the results card of the game that restored the sky (seed 364). `?shot=multiball` shows
+the moons rising, `?shot=planets&cam=close` three planets struck, `?shot=eclipse` totality and
+`?shot=wizard` Wizard Mode.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
 jackpots, super jackpots, how far the finale got, where the points came from, and each restored
