@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![Twin Moon Multiball: two crescent moons over the table, three balls in play and a jackpot scoring](screenshots/1-cover.jpg)
+![Twin Moon Multiball: a flipper meeting the ball, with both ramp jackpots lit and their values on the panel](screenshots/1-cover.jpg)
 
 ## The idea: you steer the ball's route
 
@@ -62,7 +62,8 @@ is drawn.
 
 Every shot mouth carries an arrow insert set in a brass bezel (dark enamel when open, light when it matters), and all of them are lit from one place,
 `game/src/rules/shot-guidance.js`, which reads the game state and never writes it. The HUD's
-NEXT SHOT reads the same guide, so the table and the panel cannot disagree. Shape and motion carry
+shot card reads the same guide, naming the goal and what each shot pays right now, so the table and
+the panel cannot disagree. Shape and motion carry
 the meaning, not colour alone:
 
 | Insert | Means |
@@ -131,6 +132,8 @@ switch to DEEP, restore three lit shots, then the Orrery Ramp on DEEP).
 | 1 2 3 on the title | practice starts (Twin Moons, Eclipse, finale); never recorded |
 
 High scores are kept in your browser. Practice games and the attract demo never reach them.
+Three house records (5, 20 and 50 million) give a new player a score to beat; the panel and the results
+card name the next one.
 
 ## Run it
 
@@ -164,16 +167,17 @@ the same flipper and plunger inputs a person does), replayed from its seed with 
 captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
 NOT RECORDED** because those games never reach the high-score table.
 
-The four frames: Twin Moon Multiball with a jackpot scoring (seed 5); the Phoenix Jackpot
-(seed 4); a ball in the Meridian cradle asking STABILIZE or SURGE (seed 13); and the results card
-of a long game (seed 15). `?shot=eclipse` shows totality, `?shot=wizard` Wizard Mode and `?shot=codex` the handbook.
+The four frames: Twin Moon Multiball with both ramp jackpots lit (seed 5); the Phoenix Jackpot
+(seed 4); the Codex map of the table (seed 13); and the results card of a game that restored the sky
+(seed 364). `?shot=gate` shows the Meridian choice, `?shot=restored` the finale, `?shot=eclipse`
+totality and `?shot=wizard` Wizard Mode.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
-jackpots, super jackpots, how far the finale got, and each restored constellation with the gift it
-gave. It covers the table completely and is built only from that tally: the live Star Atlas starts
-counting the next sky after a finale, so showing it behind the card would contradict it. Real games
-add the stored records and the lifetime Observatory Atlas (kept in the browser); demo and practice
-games never write to either, and the card says so instead of showing empty panels.
+jackpots, super jackpots, how far the finale got, where the points came from, and each restored
+constellation with the gift it gave. It covers the table completely and is built only from that
+tally: the live Star Atlas starts counting the next sky after a finale, so showing it behind the card
+would contradict it. Real games add the high scores and the lifetime Observatory Atlas (kept in the
+browser); demo and practice games never write to either, and the card says so.
 
 ### V3.2: Celestial Impact & Resonance
 

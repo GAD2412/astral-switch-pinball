@@ -67,7 +67,7 @@ export const eventRules = {
       this.say('OPEN THE DOME', 'Orrery Ramp on DEEP', '#fff3c9', true);
     } else if (f.phase === 'final') {
       f.phase = 'done';
-      const v = this.add(SCORE.finale);
+      const v = this.add(SCORE.finale, 1, 'sky');
       this.say('THE SKY IS RESTORED', fmt(v), '#fff3c9', true);
       this.cue('event', { name: 'finaleWon', v });
       this.tally.finale = 5;

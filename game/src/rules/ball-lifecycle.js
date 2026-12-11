@@ -103,6 +103,7 @@ export const ballRules = {
   endBall() {
     const bonus = this.tilted ? 0 : (this.stats.ramps * SCORE.bonusPerRamp + this.stats.targets * SCORE.bonusPerTarget + this.progress.restoredCount() * SCORE.bonusPerConstellation) * this.bonusX;
     this.score += bonus;
+    this.tally.points.bonus += bonus;
     this.lastBonus = { bonus, x: this.bonusX, ball: this.ballNumber };
     this.cue('bonus', { bonus });
     this.stats = { ramps: 0, targets: 0 };

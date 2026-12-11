@@ -40,6 +40,28 @@ export const MULTIPLIER_CAP = 6;
 /** A shot repeated within this many seconds scores half: the loop guard against farming one easy shot. */
 export const REPEAT_WINDOW = 8;
 
+/** The observatory's own records: the scores a new player sets out to beat, lowest first. */
+export const HOUSE_RECORDS = [
+  { name: 'THE APPRENTICE', score: 5000000 },
+  { name: 'THE KEEPER', score: 20000000 },
+  { name: 'THE ASTRONOMER', score: 50000000 },
+];
+
+/** The next house record above `score`, or null once all of them are beaten. */
+export function nextHouseRecord(score) {
+  return HOUSE_RECORDS.find((r) => r.score > score) ?? null;
+}
+
+/** Where a game's points came from: the results card's breakdown, in this order. */
+export const POINT_SOURCES = [
+  ['shots', 'RAMPS · ORBITS · COMBOS'],
+  ['routes', 'WIRE ROUTES · SYZYGY'],
+  ['jackpots', 'JACKPOTS'],
+  ['sky', 'CONSTELLATIONS · FINALE'],
+  ['table', 'BUMPERS · TARGETS · LANES'],
+  ['bonus', 'END-OF-BALL BONUS'],
+];
+
 export function cappedMultiplier(...factors) {
   return Math.min(MULTIPLIER_CAP, factors.reduce((a, b) => a * b, 1));
 }

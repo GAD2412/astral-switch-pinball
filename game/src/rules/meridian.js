@@ -82,7 +82,7 @@ export class Meridian {
     this.latches.clear();
     this.gate.wanted = false;
     if (this.surge > 0) {
-      const v = s.add(this.pot, s.radiantFactor());
+      const v = s.add(this.pot, s.radiantFactor(), 'jackpots');
       this.surge = 0;
       s.say('MERIDIAN JACKPOT', fmt(v), '#fff3c9', true);
       s.cue('jackpot', { where: 'meridian', v });

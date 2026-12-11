@@ -90,7 +90,8 @@ function tablePlate(ctx, renderer, session, effects, time) {
   const f = flat.getContext('2d');
   f.setTransform(1, 0, 0, 1, 0, 0);
   f.clearRect(0, 0, TABLE_W, TABLE_H);
-  renderer.drawTable(f, session, effects, time);
+  // A map, not a live view: the course choice plates would sit on top of the numbered places.
+  renderer.drawTable(f, session, effects, time, undefined, false);
   ctx.drawImage(flat, x, y, TABLE_W * k, TABLE_H * k);
   ctx.strokeStyle = C.brass;
   ctx.lineWidth = 3;

@@ -1,9 +1,9 @@
 // The Orrery dial: the right instrument. Score and ball, the Astral Switch's route on a big
 // brass dial, the next shot in words, and the running multipliers and timers.
 
-import { CHOICE_TIME, SURGE_TIME } from '../rules/meridian.js';
+import { CHOICE_TIME, LATCHES, SURGE_TIME } from '../rules/meridian.js';
 import { BALLS_PER_GAME, fmt } from '../rules/game-session.js';
-import { MULTIPLIER_CAP } from '../rules/scoring.js';
+import { MULTIPLIER_CAP, SCORE, nextHouseRecord } from '../rules/scoring.js';
 import { SWITCH } from '../table/table-layout.js';
 import { C, ROUTE_COLOR, brassGradient, font, glow, spacedText, withAlpha } from './palette.js';
 import { backglass } from './backglass-art.js';
@@ -17,31 +17,12 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
   ctx.save();
   panelFrame(ctx, x, y, w, h);
   drawMarquee(ctx, session, x + 12, y + 12, w - 24, 236, time, records);
-  drawSwitchDial(ctx, session, cx, y + 348, 66, time);
+  drawSwitchDial(ctx, session, cx, y + 324, 54, time);
 
-  // Next shot.
-  const goal = guide.goal;
-  const reward = guide.primary ? guide.shots[guide.primary].reward : 0;
-  const gy = y + 436;
-  ctx.fillStyle = 'rgba(6,8,22,0.88)';
-  ctx.strokeStyle = withAlpha(C.brass, 0.7);
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(x + 16, gy, w - 32, 92, 8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = withAlpha(C.parchment, 0.6);
-  ctx.font = font(10, '700');
-  spacedText(ctx, 'NEXT SHOT', cx, gy + 19, 3);
-  ctx.fillStyle = '#fff3d6';
-  ctx.font = font(goal.title.length > 16 ? 18 : 21, '700');
-  spacedText(ctx, goal.title, cx, gy + 47, 1.5);
-  ctx.fillStyle = withAlpha(C.brassHi, 0.9);
-  ctx.font = font(13, '400');
-  wrapText(ctx, reward ? `${goal.detail} · ${fmt(reward)}` : goal.detail, cx, gy + 72, w - 48, 15);
+  drawShotCard(ctx, session, guide, x + 16, y + 390, w - 32, 186, time);
 
   // Multiplier and the running state, one line each.
-  const my = gy + 124;
+  const my = y + 598;
   const syz = Math.max(1, session.syzygy.routes.length + (session.syzygy.left > 0 ? 1 : 0));
   const rad = session.radiant > 0 ? 2 : 1;
   const total = Math.min(MULTIPLIER_CAP, syz * rad);
@@ -52,7 +33,7 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
   ctx.font = font(30, '700');
   spacedText(ctx, `×${total}`, x + w - 26, my + 8, 1, 'right');
 
-  let ty = my + 34;
+  let ty = my + 30;
   const bar = (label, left, max, color) => {
     ctx.fillStyle = color;
     ctx.font = font(11, '700');
@@ -62,13 +43,13 @@ export function drawOrreryHud(ctx, session, time, records, guide) {
     ctx.fillRect(x + 26, ty + 6, w - 52, 5);
     ctx.fillStyle = color;
     ctx.fillRect(x + 26, ty + 6, (w - 52) * Math.max(0, left / max), 5);
-    ty += 30;
+    ty += 26;
   };
   const flag = (label, color) => {
     ctx.fillStyle = color;
     ctx.font = font(12, '700');
     spacedText(ctx, label, cx, ty + 2, 2);
-    ty += 24;
+    ty += 20;
   };
   if (guide.combo && guide.combo.count > 0) bar(`COMBO ×${guide.combo.count + 1}`, guide.combo.left, 4.5, '#fff3d6');
   if (session.syzygy.left > 0 && session.syzygy.routes.length > 0) bar('SYZYGY', session.syzygy.left, 15, C.brassHi);
@@ -125,6 +106,7 @@ function drawMarquee(ctx, session, x, y, w, h, time, records) {
   ctx.fillStyle = withAlpha(C.brassHi, 0.9);
   ctx.font = font(12, '700');
   spacedText(ctx, `BALL ${Math.min(session.ballNumber, BALLS_PER_GAME)}   ×${session.bonusX}`, cx + 34, y + 86, 1.2);
+  drawTarget(ctx, session, cx, y + 108, w - 28);
   // The latest event, large; otherwise the best score.
   const c = session.callouts[session.callouts.length - 1];
   if (c) {
@@ -158,6 +140,74 @@ function drawMarquee(ctx, session, x, y, w, h, time, records) {
       spacedText(ctx, `BEST ${fmt(records.best)}`, cx, y + 222, 1.5);
     }
   }
+}
+
+/** The score to beat: the next house record above this game's score. */
+function drawTarget(ctx, session, cx, y, w) {
+  const next = nextHouseRecord(session.score);
+  ctx.fillStyle = 'rgba(8,6,20,0.78)';
+  ctx.beginPath();
+  ctx.roundRect(cx - w / 2, y - 14, w, 21, 5);
+  ctx.fill();
+  ctx.fillStyle = next ? C.solar : '#fff3c9';
+  ctx.font = font(11, '700');
+  spacedText(ctx, next ? `TO BEAT  ${next.name}  ${fmt(next.score)}` : 'EVERY HOUSE RECORD BEATEN', cx, y + 1, 0.4);
+}
+
+/** What each shot pays if made now; the shots the current goal wants are lit. */
+function shotRows(session, guide) {
+  const { shots } = guide;
+  const lit = (id) => ['mission', 'lock', 'jackpot', 'super'].includes(shots[id].state);
+  const pays = (id, base) => (shots[id].state === 'combo' ? base + shots[id].reward : shots[id].reward || base);
+  const md = session.meridian;
+  const shut = !!(session.multiball || session.finale);
+  const gate = shut ? ['MERIDIAN GATE', 'SHUT']
+    : md.surge > 0 && md.charged ? ['GATE JACKPOT', fmt(shots.center.reward || md.pot)]
+    : md.latches.size >= LATCHES ? ['MERIDIAN OPEN', fmt(SCORE.meridianEntry)]
+      : ['MERIDIAN GATE', `${LATCHES - md.latches.size} SHOTS`];
+  const route = guide.route.pending;
+  return [
+    [shots.orrery.state === 'lock' ? 'MOON LOCK' : 'ORRERY RAMP', fmt(pays('orrery', SCORE.orreryRamp)), lit('orrery')],
+    ['TELESCOPE RAMP', fmt(pays('telescope', SCORE.telescopeRamp)), lit('telescope')],
+    ['EITHER ORBIT', fmt(pays('leftOrbit', SCORE.orbit)), lit('leftOrbit') || lit('rightOrbit')],
+    [...gate, !shut && (lit('center') || md.latches.size >= LATCHES)],
+    [`${route.toUpperCase()} ROUTE`, fmt(SCORE.route[route]), false],
+    ['COMET BANK', fmt(SCORE.dropBank), lit('comet')],
+  ];
+}
+
+function drawShotCard(ctx, session, guide, x, y, w, h, time) {
+  const cx = x + w / 2;
+  const { goal } = guide;
+  ctx.fillStyle = 'rgba(6,8,22,0.9)';
+  ctx.strokeStyle = withAlpha(C.brass, 0.7);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fff3d6';
+  ctx.font = font(goal.title.length > 16 ? 16 : 19, '700');
+  spacedText(ctx, goal.title, cx, y + 22, 1.2);
+  ctx.fillStyle = withAlpha(C.brassHi, 0.92);
+  ctx.font = font(12, '400');
+  wrapText(ctx, goal.detail, cx, y + 39, w - 14, 13);
+  ctx.fillStyle = withAlpha(C.parchment, 0.55);
+  ctx.font = font(9, '700');
+  spacedText(ctx, 'SHOT VALUES', cx, y + 68, 3);
+  shotRows(session, guide).forEach(([label, value, lit], i) => {
+    const ry = y + 85 + i * 19;
+    if (lit) {
+      ctx.fillStyle = withAlpha(C.solar, 0.16 + 0.07 * Math.sin(time * 5));
+      ctx.fillRect(x + 5, ry - 13, w - 10, 18);
+    }
+    ctx.fillStyle = lit ? '#fff3c9' : withAlpha(C.parchment, 0.78);
+    ctx.font = font(12.5, '700');
+    spacedText(ctx, label, x + 11, ry, 0.2, 'left');
+    ctx.fillStyle = lit ? C.solar : '#fff3d6';
+    ctx.font = font(14, '700');
+    spacedText(ctx, value, x + w - 11, ry, 0.2, 'right');
+  });
 }
 
 function fitScore(score) {

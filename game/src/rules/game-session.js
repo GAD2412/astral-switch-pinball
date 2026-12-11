@@ -82,7 +82,7 @@ export class GameSession {
     this.lastShot = new Map();
     this.highlight = null;
     /** What this game achieved, for the results card and the Atlas records (read only by the HUD). */
-    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0, skies: 0, meridian: 0 };
+    this.tally = { bestCombo: 1, shots: 0, jackpots: 0, supers: 0, multiballs: 0, syzygies: 0, restored: new Set(), finale: 0, skies: 0, meridian: 0, points: { shots: 0, routes: 0, jackpots: 0, sky: 0, table: 0, bonus: 0 } };
     this.startBall();
     if (this.practice) this.applyPractice(this.practice);
   }
@@ -131,10 +131,11 @@ export class GameSession {
     this.cues.push({ type, ...extra });
   }
 
-  add(points, mult = 1) {
+  add(points, mult = 1, from = 'table') {
     if (this.tilted) return 0;
     const total = Math.round(points * mult);
     this.score += total;
+    this.tally.points[from] += total;
     return total;
   }
 
@@ -419,7 +420,7 @@ export class GameSession {
     this.stats.ramps += 1;
     if (this.skillArmed) {
       this.skillArmed = false;
-      const v = this.add(SCORE.skillShot);
+      const v = this.add(SCORE.skillShot, 1, 'shots');
       this.say('SKILL SHOT', 'Orrery Ramp straight from the plunge', '#ffe1a0', true);
       this.cue('event', { name: 'skill', v });
     }
@@ -434,7 +435,7 @@ export class GameSession {
     this.stats.ramps += 1;
     this.onMajorShot('telescope', 'telescope');
     if (this.radiant > 0 && !this.progress.has('solarPhoenix', 'phoenix')) {
-      const v = this.add(SCORE.phoenixJackpot, this.radiantFactor());
+      const v = this.add(SCORE.phoenixJackpot, this.radiantFactor(), 'jackpots');
       this.light('solarPhoenix', 'phoenix');
       this.radiant = 0;
       this.say('PHOENIX JACKPOT', fmt(v), '#ffb547', true);
@@ -451,9 +452,9 @@ export class GameSession {
     this.tally.bestCombo = Math.max(this.tally.bestCombo, level + 1);
     const base = kind === 'orbit' ? SCORE.orbit : kind === 'orrery' ? SCORE.orreryRamp : SCORE.telescopeRamp;
     const mult = cappedMultiplier(this.radiantFactor(), this.repeatFactor(insert));
-    const v = this.add(base, mult);
+    const v = this.add(base, mult, 'shots');
     this.highlight = { insert, t: this.time };
-    const cv = level > 0 ? this.add(SCORE.combo * level) : 0;
+    const cv = level > 0 ? this.add(SCORE.combo * level, 1, 'shots') : 0;
     this.cue('shot', { kind, insert, v: v + cv, level });
     if (level > 0) {
       this.say(`COMBO ×${level + 1}`, SHOT_LABEL[kind], '#ffe1a0');
@@ -461,7 +462,7 @@ export class GameSession {
     if (!this.finale) this.light('navigator', kind);
     if (this.finale?.phase === 'restore' && this.finale.shots.includes(insert)) {
       this.finale.shots = this.finale.shots.filter((s) => s !== insert);
-      this.add(SCORE.jackpot);
+      this.add(SCORE.jackpot, 1, 'sky');
       this.say('STAR RESTORED', `${this.finale.shots.length} to go`, '#ffe1a0');
       if (this.finale.shots.length === 0) this.finaleAdvance();
     }
@@ -471,11 +472,11 @@ export class GameSession {
   onRoute(route, ball = null) {
     const deepSky = route === 'deep' && this.progress.restored('eclipseGate') ? 2 : 1;
     const mult = cappedMultiplier(this.syzygy.multiplierFor(route), this.radiantFactor(), deepSky);
-    const v = this.add(SCORE.route[route], mult);
+    const v = this.add(SCORE.route[route], mult, 'routes');
     const chain = this.syzygy.add(route);
     this.cue('route', { route, v });
     if (chain.syzygy) {
-      const sv = this.add(SCORE.syzygy[3], this.radiantFactor());
+      const sv = this.add(SCORE.syzygy[3], this.radiantFactor(), 'routes');
       this.say('SYZYGY', `Solar · Lunar · Deep aligned  ${fmt(sv)}`, '#fff3c9', true);
       this.cue('event', { name: 'syzygy', v: sv });
       this.tally.syzygies += 1;
@@ -497,7 +498,7 @@ export class GameSession {
     } else if (route === 'deep') {
       const p = this.progress;
       if (this.eclipse > 0) {
-        const sv = this.add(SCORE.eclipseSuper, this.radiantFactor());
+        const sv = this.add(SCORE.eclipseSuper, this.radiantFactor(), 'jackpots');
         this.eclipse = 0;
         this.light('eclipseGate', 'super');
         this.say('ECLIPSE SUPER JACKPOT', fmt(sv), '#ff8fb1', true);
@@ -524,7 +525,7 @@ export class GameSession {
     this.cue('node', { id, node });
     if (r === 'restored') {
       const c = CONSTELLATIONS.find((x) => x.id === id);
-      const v = this.add(SCORE.constellation);
+      const v = this.add(SCORE.constellation, 1, 'sky');
       this.say(`${c.name} RESTORED`, `${fmt(v)} · ${this.progress.restoredCount()} of 5`, c.color, true);
       this.cue('constellation', { id });
       this.tally.restored.add(id);

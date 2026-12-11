@@ -138,7 +138,7 @@ export class SceneRenderer {
     }
   }
 
-  drawTable(ctx, session, effects, time, guide = shotGuide(session)) {
+  drawTable(ctx, session, effects, time, guide = shotGuide(session), prompts = true) {
     const m = session.machine;
     const sw = m.switch;
     // Everything on the playfield stays on it: no ring, ray or beam reaches the panels' text.
@@ -259,7 +259,7 @@ export class SceneRenderer {
     ctx.restore();
     const mb = m.meridian.ball;
     if (mb) drawHeldBall(ctx, mb.x, mb.y, mb.r, C.parchment, time);
-    drawMeridianChoice(ctx, session);
+    if (prompts) drawMeridianChoice(ctx, session);
     ctx.drawImage(this.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);
     effects.drawOver(ctx);

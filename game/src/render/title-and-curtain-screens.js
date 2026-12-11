@@ -2,6 +2,7 @@
 
 import { CONSTELLATIONS } from '../rules/constellations.js';
 import { fmt } from '../rules/game-session.js';
+import { HOUSE_RECORDS, POINT_SOURCES, nextHouseRecord } from '../rules/scoring.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
 
 const CX = 640;
@@ -218,17 +219,15 @@ export function drawGameOver(ctx, session, records, time, isRecord) {
   ctx.fillStyle = '#fff3d6';
   ctx.font = font(54, '700');
   spacedText(ctx, fmt(session.score), CX, 192, 2);
-  ctx.font = font(14, '700');
-  if (demo) {
-    ctx.fillStyle = C.lunar;
-    spacedText(ctx, session.demo ? 'DEMO PLAY  ·  NOT RECORDED' : 'PRACTICE GAME  ·  NOT RECORDED', CX, 220, 3);
-  } else if (isRecord && records.best === session.score) {
-    ctx.fillStyle = withAlpha(C.solar, 0.7 + 0.3 * Math.sin(time * 6));
-    spacedText(ctx, 'NEW PERSONAL BEST', CX, 220, 4);
-  } else {
-    ctx.fillStyle = withAlpha(C.parchment, 0.85);
-    spacedText(ctx, `PERSONAL BEST ${fmt(records.best)}${isRecord ? '  ·  INTO THE TOP FIVE' : ''}`, CX, 220, 2);
-  }
+  // How this score stands against the observatory's own records, and what kind of game it was.
+  const beaten = [...HOUSE_RECORDS].reverse().find((r) => session.score >= r.score);
+  const target = nextHouseRecord(session.score);
+  const house = !target ? `ABOVE THE HOUSE RECORD ${fmt(beaten.score)}` : `TO BEAT: ${target.name} ${fmt(target.score)}`;
+  const kind = demo ? (session.demo ? 'DEMO PLAY · NOT RECORDED' : 'PRACTICE GAME · NOT RECORDED')
+    : isRecord && records.best === session.score ? 'NEW PERSONAL BEST' : `PERSONAL BEST ${fmt(records.best)}${isRecord ? ' · INTO THE TOP FIVE' : ''}`;
+  ctx.font = font(15, '700');
+  ctx.fillStyle = beaten ? C.solar : C.lunar;
+  spacedText(ctx, `${house}   —   ${kind}`, CX, 222, 2);
 
   CONSTELLATIONS.forEach((c, i) => resultsPlate(ctx, c, t.restored.has(c.id), won && t.restored.has(c.id) ? t.skies : 0, CX + (i - 2) * 238, 250, time, i));
 
@@ -257,44 +256,30 @@ export function drawGameOver(ctx, session, records, time, isRecord) {
     spacedText(ctx, String(v), rx, ry + 6, 0.4, 'left');
   });
 
+  // Where the points came from, every source this game used.
   resultsPanel(ctx, 660, py, 520, ph);
   ctx.fillStyle = C.brassHi;
   ctx.font = font(13, '700');
-  if (demo) {
-    spacedText(ctx, session.demo ? 'A DEMO PLAYER PLAYED THIS GAME' : 'PRACTICE STARTS COUNT FOR NOTHING', 920, py + 28, 3);
-    ctx.fillStyle = withAlpha(C.parchment, 0.9);
-    ctx.font = font(14, '400');
-    ['Every number here is this game\'s own tally.', 'Demo and practice games are never written to your', 'records or your Atlas. Your own games begin them.'].forEach((l, i) => spacedText(ctx, l, 920, py + 72 + i * 26, 0.3));
-  } else {
+  spacedText(ctx, 'HOW IT ADDED UP', 920, py + 28, 5);
+  const top = Math.max(1, ...POINT_SOURCES.map(([k]) => t.points[k]));
+  POINT_SOURCES.forEach(([k, label], i) => {
+    const ry = py + 55 + i * 26;
+    ctx.fillStyle = withAlpha(C.solar, 0.22);
+    ctx.fillRect(680, ry - 14, 480 * (t.points[k] / top), 20);
+    ctx.fillStyle = withAlpha(C.parchment, 0.92);
+    ctx.font = font(13, '700');
+    spacedText(ctx, label, 688, ry + 1, 0.6, 'left');
+    ctx.fillStyle = '#fff3d6';
+    ctx.font = font(15, '700');
+    spacedText(ctx, fmt(t.points[k]), 1154, ry + 1, 0.5, 'right');
+  });
+  // Real games add the lifetime Atlas and the best score on record.
+  if (!demo) {
     const a = records.atlas;
-    spacedText(ctx, 'THE OBSERVATORY ATLAS', 920, py + 28, 5);
-    ctx.fillStyle = withAlpha(C.parchment, 0.9);
-    ctx.font = font(13, '400');
-    spacedText(ctx, `${a.games} games · best combo ×${a.bestCombo} · ${a.jackpots} jackpots · ${a.finales} finales won`, 920, py + 52, 0.3);
-    CONSTELLATIONS.forEach((c, i) => {
-      const bx = 700 + i * 92;
-      ctx.fillStyle = a.restored[c.id] ? c.color : 'rgba(140,150,200,0.3)';
-      star(ctx, bx + 10, py + 80, 8, 5, 0.45);
-      ctx.fill();
-      ctx.fillStyle = withAlpha(C.parchment, 0.9);
-      ctx.font = font(13, '700');
-      spacedText(ctx, `×${a.restored[c.id] ?? 0}`, bx + 24, py + 85, 0, 'left');
-    });
-    ctx.fillStyle = withAlpha(C.brassHi, 0.8);
-    ctx.font = font(12, '700');
-    spacedText(ctx, 'HIGH SCORES', 920, py + 118, 4);
-    const list = records.list.slice(0, 3);
-    if (!list.length) {
-      ctx.fillStyle = withAlpha(C.parchment, 0.75);
-      ctx.font = font(13, '400');
-      spacedText(ctx, 'No records yet: this game starts the list.', 920, py + 150, 0.3);
-    }
-    list.forEach((r, i) => {
-      const mine = r.score === session.score && isRecord;
-      ctx.fillStyle = mine ? C.solar : withAlpha(C.parchment, 0.9);
-      ctx.font = font(14, mine ? '700' : '400');
-      spacedText(ctx, `${i + 1}.  ${fmt(r.score)}   ${r.stars}★  ${r.date}`, 920, py + 142 + i * 22, 0.5);
-    });
+    const high = records.list.length ? records.list.slice(0, 3).map((r, i) => `${i + 1}. ${fmt(r.score)}`).join('   ') : 'No records yet: this game starts the list.';
+    ctx.fillStyle = withAlpha(C.parchment, 0.78);
+    ctx.font = font(12, '400');
+    spacedText(ctx, `HIGH SCORES  ${high}   —   OBSERVATORY ATLAS: ${a.games} games · best combo ×${a.bestCombo} · ${a.finales} finales`, CX, 686, 0.4);
   }
 
   // The reason to go again, and the controls on a plate that reads at a glance.

@@ -3,7 +3,8 @@
 // back as the colliders do, the cradle's armillary ring, the two return rails, and the course plate
 // while a ball waits for a choice.
 
-import { LATCHES, CHOICE_TIME } from '../rules/meridian.js';
+import { LATCHES, CHOICE_TIME, STABILIZE_SAVE } from '../rules/meridian.js';
+import { SCORE, formatScore as fmt } from '../rules/scoring.js';
 import { MERIDIAN } from '../table/table-layout.js';
 import { C, font, glow, spacedText, withAlpha } from './palette.js';
 
@@ -182,20 +183,25 @@ export function drawMeridianChoice(ctx, session) {
   ctx.beginPath();
   ctx.arc(CX, CY, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (md.choice / CHOICE_TIME));
   ctx.stroke();
-  for (const [x, title, sub, color] of [[CX - 90, '◀ STABILIZE', 'safe return', '#9fd3ff'], [CX + 90, 'SURGE ▶', 'jackpot chance', '#ffb547']]) {
-    ctx.fillStyle = 'rgba(6,8,18,0.94)';
+  // What each course gives, so the choice is a real one: safety against a bigger prize.
+  const courses = [
+    [CX - 90, '◀ STABILIZE', ['safe return down the left', `${STABILIZE_SAVE} s ball save · kickback`], '#9fd3ff'],
+    [CX + 90, 'SURGE ▶', [`jackpot ${fmt(SCORE.meridianJackpot)} up to ${fmt(SCORE.meridianPotMax)}`, 'no save · win it back'], '#ffb547'],
+  ];
+  for (const [x, title, lines, color] of courses) {
+    ctx.fillStyle = 'rgba(6,8,18,0.95)';
     ctx.beginPath();
-    ctx.roundRect(x - 62, 428, 124, 40, 7);
+    ctx.roundRect(x - 84, 424, 168, 58, 7);
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = color;
     ctx.font = font(15, '700');
-    spacedText(ctx, title, x, 446, 1);
+    spacedText(ctx, title, x, 441, 1);
     ctx.fillStyle = C.parchment;
-    ctx.font = font(10, '400');
-    spacedText(ctx, sub, x, 461, 1);
+    ctx.font = font(10, '700');
+    lines.forEach((l, i) => spacedText(ctx, l, x, 457 + i * 14, 0.2));
   }
   ctx.restore();
 }
