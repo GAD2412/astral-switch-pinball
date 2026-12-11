@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![Twin Moon Multiball: a flipper strikes a moon back as both ramps stand lit at 1M](screenshots/1-cover.jpg)
+![Twin Moon Multiball: the moons rise as a ramp jackpot pays 1,000,000, shown as 500,000 × 2](screenshots/1-cover.jpg)
 
 Every named shot carries its value at its own entrance, read from the rules: what it pays now, when
 it is lit, when it holds a jackpot and when it is shut.
@@ -171,10 +171,10 @@ the same flipper and plunger inputs a person does), replayed from its seed with 
 captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
 NOT RECORDED** because those games never reach the high-score table.
 
-The four frames: Twin Moon Multiball as a flipper strikes a moon back (seed 76); the close camera
-(**C**) as the Eclipse Gate is restored (seed 364); the Meridian choice, with both return paths lit
-(seed 13); and the results card of a game that restored the sky (seed 364). `?shot=phoenix` shows the
-Phoenix Jackpot, `?shot=restored` the finale, `?shot=eclipse` totality and `?shot=wizard` Wizard Mode.
+The four frames: Twin Moon Multiball as a doubled jackpot pays (seed 11); the close camera (**C**)
+as the Eclipse Gate is restored (seed 364); the Phoenix Jackpot (seed 4); and the results card of a
+game that restored the sky (seed 364). `?shot=gate` shows the Meridian choice with both return paths
+lit, `?shot=restored` the finale, `?shot=eclipse` totality and `?shot=wizard` Wizard Mode.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
 jackpots, super jackpots, how far the finale got, where the points came from, and each restored

@@ -9,8 +9,8 @@
 export const SCENARIOS = {
   // The signature choice: a ball in the Meridian cradle, STABILIZE or SURGE, four constellations lit.
   gate: { seed: 13, until: 757.4333 },
-  // Twin Moon Multiball rising: a flipper has just struck a moon back, both ramps lit for 1M.
-  multiball: { seed: 76, until: 788.7014 },
+  // Twin Moon Multiball rising as the first ramp jackpot pays, doubled to 1,000,000.
+  multiball: { seed: 11, until: 307.028 },
   // The close camera on the last ball of a wizard run: three balls at the flippers as the Eclipse
   // Gate constellation is restored.
   closeup: { seed: 364, until: 576.1681 },
