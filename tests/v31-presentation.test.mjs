@@ -120,14 +120,11 @@ test('an unlit shot draws nothing; every lit state draws a balanced, distinct in
   assert.ok(new Set(Object.values(sizes)).size >= 4, 'states differ in how they are drawn');
 });
 
-test('only the primary shot carries a reward plate, and it states the real award', () => {
-  const secondary = callCtx();
-  drawGuideInsert(secondary, INS, '#ffb547', { state: 'jackpot', reward: 500000 }, false, 1, true);
-  assert.deepEqual(secondary.log.text, []);
-  const primary = callCtx();
-  drawGuideInsert(primary, INS, '#ffb547', { state: 'jackpot', reward: 500000 }, true, 1, true);
-  assert.deepEqual(primary.log.text, ['500K']);
-  assert.equal(primary.log.save, primary.log.restore);
+test('inserts carry no text: shot values live in the tags at each entrance', () => {
+  const ctx = callCtx();
+  drawGuideInsert(ctx, INS, '#ffb547', { state: 'jackpot', reward: 500000 }, true, 1, true);
+  assert.deepEqual(ctx.log.text, []);
+  assert.equal(ctx.log.save, ctx.log.restore);
 });
 
 test('effects stay bounded and a seeded replay repeats its sparks', () => {

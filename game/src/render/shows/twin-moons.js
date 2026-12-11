@@ -35,7 +35,7 @@ export const twinMoons = {
   floor(ctx, { age, a }) {
     for (const i of [0, 1]) {
       const [u, v, z] = orbit(i, age);
-      shadow(ctx, u, v, 62, z * 0.6, 0.7 * a);
+      shadow(ctx, u, v, 46, z * 0.6, 0.6 * a);
       ctx.globalCompositeOperation = 'lighter';
       glow(ctx, u, v, 100, i ? '#6fe3ff' : '#cfe0ff', 0.3 * a);
       ctx.globalCompositeOperation = 'source-over';
@@ -61,9 +61,9 @@ export const twinMoons = {
       }
       const [u, v, z] = orbit(i, age);
       const [x, y, px] = view.at(u, v, z);
-      const r = (i ? 37 : 46) * px * shrink * clamp01(age / 0.25 + 0.3);
+      const r = (i ? 28 : 34) * px * shrink * clamp01(age / 0.25 + 0.3);
       ctx.globalCompositeOperation = 'lighter';
-      glow(ctx, x, y, r * 1.7, i ? '#6fe3ff' : '#cfe0ff', 0.35 * a * shrink);
+      glow(ctx, x, y, r * 1.5, i ? '#6fe3ff' : '#cfe0ff', 0.35 * a * shrink);
       ctx.globalCompositeOperation = 'source-over';
       moon(ctx, x, y, r, age * (i ? -1.6 : 1.1), clamp01(0.2 + age / 3), a);
     }

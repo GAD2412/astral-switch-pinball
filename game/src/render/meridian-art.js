@@ -3,8 +3,9 @@
 // back as the colliders do, the cradle's armillary ring, the two return rails, and the course plate
 // while a ball waits for a choice.
 
-import { LATCHES, CHOICE_TIME, STABILIZE_SAVE } from '../rules/meridian.js';
-import { SCORE, formatScore as fmt } from '../rules/scoring.js';
+import { LATCHES, CHOICE_TIME, STABILIZE_SAVE, SURGE_TIME } from '../rules/meridian.js';
+import { SCORE } from '../rules/scoring.js';
+import { shortScore } from './shot-values.js';
 import { MERIDIAN } from '../table/table-layout.js';
 import { C, font, glow, spacedText, withAlpha } from './palette.js';
 
@@ -173,35 +174,116 @@ export function drawMeridian(ctx, session, time, still) {
   doors(ctx, open);
 }
 
-/** Above the table art: the course plate and its countdown while a ball waits in the cradle. */
-export function drawMeridianChoice(ctx, session) {
+/** What each course gives and costs right now, from the rules' own constants and the next goal. */
+export function courseCards(session) {
+  const want = session.nextGoal().route;
+  return {
+    stabilize: {
+      title: '◀ STABILIZE',
+      color: '#9fd3ff',
+      big: `${STABILIZE_SAVE} s BALL SAVE`,
+      lines: ['kickback lit', want ? `switch turns to ${want.toUpperCase()}` : 'switch stays set', 'back down the left inlane'],
+      risk: 'SAFE',
+    },
+    surge: {
+      title: 'SURGE ▶',
+      color: '#ffb547',
+      big: `JACKPOT ${shortScore(SCORE.meridianJackpot)}→${shortScore(SCORE.meridianPotMax)}`,
+      lines: [`ramp or orbit within ${SURGE_TIME} s`, `each more shot +${shortScore(SCORE.meridianPotStep)}`, 'collect in the centre lane'],
+      risk: 'NO BALL SAVE',
+    },
+  };
+}
+
+/** The two return paths, lit end to end with an arrowhead where each puts the ball. */
+function courseMap(ctx, time, still) {
+  for (const [id, color] of [['stabilize', '#9fd3ff'], ['surge', '#ffb547']]) {
+    const line = MERIDIAN.rails[id].line;
+    rail(ctx, line, color, true, still ? 0 : time);
+    const [ax, ay] = line[line.length - 2];
+    const [bx, by] = line[line.length - 1];
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(Math.atan2(by - ay, bx - ax));
+    glow(ctx, 0, 0, 26, color, 0.9);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#080a14';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(15, 0);
+    ctx.lineTo(-9, -13);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-9, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Above the table art: both paths, a card for each course and the countdown, while a ball waits. */
+export function drawMeridianChoice(ctx, session, time = 0, still = true) {
   const md = session.meridian;
   if (!md.choosing()) return;
   ctx.save();
-  ctx.lineWidth = 4;
+  courseMap(ctx, time, still);
+  ctx.lineWidth = 5;
   ctx.strokeStyle = GOLD;
   ctx.beginPath();
-  ctx.arc(CX, CY, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (md.choice / CHOICE_TIME));
+  ctx.arc(CX, CY, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (md.choice / CHOICE_TIME));
   ctx.stroke();
-  // What each course gives, so the choice is a real one: safety against a bigger prize.
-  const courses = [
-    [CX - 90, '◀ STABILIZE', ['safe return down the left', `${STABILIZE_SAVE} s ball save · kickback`], '#9fd3ff'],
-    [CX + 90, 'SURGE ▶', [`jackpot ${fmt(SCORE.meridianJackpot)} up to ${fmt(SCORE.meridianPotMax)}`, 'no save · win it back'], '#ffb547'],
-  ];
-  for (const [x, title, lines, color] of courses) {
-    ctx.fillStyle = 'rgba(6,8,18,0.95)';
+  const cards = courseCards(session);
+  const y = 418;
+  const w = 184;
+  const h = 110;
+  const text = (t, x, ty, size, fill) => {
+    // Long lines shrink to stay on their card.
+    for (ctx.font = font(size, '700'); size > 8 && ctx.measureText(t).width > w - 14; ) ctx.font = font(--size, '700');
+    ctx.fillStyle = fill;
+    spacedText(ctx, t, x, ty, 0.2);
+  };
+  for (const [x, c] of [[CX - 96, cards.stabilize], [CX + 96, cards.surge]]) {
+    ctx.fillStyle = 'rgba(6,8,18,0.96)';
     ctx.beginPath();
-    ctx.roundRect(x - 84, 424, 168, 58, 7);
+    ctx.roundRect(x - w / 2, y, w, h, 8);
     ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.font = font(15, '700');
-    spacedText(ctx, title, x, 441, 1);
-    ctx.fillStyle = C.parchment;
-    ctx.font = font(10, '700');
-    lines.forEach((l, i) => spacedText(ctx, l, x, 457 + i * 14, 0.2));
+    ctx.fillStyle = c.color;
+    ctx.fillRect(x - w / 2 + 3, y + 3, w - 6, 22);
+    text(c.title, x, y + 20, 17, '#0a0814');
+    text(c.big, x, y + 44, 17, '#ffffff');
+    c.lines.forEach((l, i) => text(l, x, y + 60 + i * 13, 11, C.parchment));
+    text(c.risk, x, y + h - 7, 12, c.risk === 'SAFE' ? '#8ff0b4' : '#ff8f8f');
   }
+  ctx.restore();
+}
+
+/** After the choice: the surge's clock, what it holds and what to hit next. */
+export function drawSurgeStatus(ctx, session) {
+  const md = session.meridian;
+  if (md.surge <= 0 || md.choosing()) return;
+  const left = Math.ceil(md.surge);
+  const head = md.charged ? `JACKPOT ${shortScore(md.pot * session.radiantFactor())} · ${left}s` : `SURGE ${left}s · POT ${shortScore(md.pot)}`;
+  const next = md.charged ? 'SHOOT THE CENTRE LANE' : 'HIT A RAMP OR ORBIT';
+  ctx.save();
+  const y = 427;
+  ctx.fillStyle = 'rgba(20,10,2,0.94)';
+  ctx.beginPath();
+  ctx.roundRect(CX - 86, y, 172, 38, 6);
+  ctx.fill();
+  ctx.strokeStyle = md.charged ? GOLD : '#ffb547';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // The bar empties with the surge's own clock.
+  ctx.fillStyle = '#ffb547';
+  ctx.fillRect(CX - 80, y + 33, 160 * Math.min(1, md.surge / SURGE_TIME), 2.5);
+  ctx.fillStyle = md.charged ? GOLD : '#fff3d6';
+  ctx.font = font(13, '700');
+  spacedText(ctx, head, CX, y + 15, 0.4);
+  ctx.fillStyle = C.parchment;
+  ctx.font = font(10, '700');
+  spacedText(ctx, next, CX, y + 28, 0.8);
   ctx.restore();
 }

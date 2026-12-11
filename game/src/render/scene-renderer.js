@@ -9,10 +9,10 @@ import { shotGuide } from '../rules/shot-guidance.js';
 import { BUMPERS, DROP_TARGETS, KICKBACK, MERIDIAN, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, STANDUPS, SWITCH, TABLE_H, TABLE_W, TOP_LANES } from '../table/table-layout.js';
 import { drawFloorFigure } from './celestial-engravings.js';
 import { drawOrreryMechanism } from './orrery-mechanism.js';
-import { drawMeridian, drawMeridianChoice } from './meridian-art.js';
+import { drawMeridian, drawMeridianChoice, drawSurgeStatus } from './meridian-art.js';
 import { drawBall, drawHeldBall } from './ball-and-effects.js';
 import { HUD, drawOrreryHud } from './orrery-hud-panel.js';
-import { TILT, blitTilted, projectRow, toScreen } from './table-camera.js';
+import { CLOSE, TILT, blitTilted, closeAim, projectRow, toScreen } from './table-camera.js';
 import { drawBackbox, paintCabinet } from './cabinet-art.js';
 import { drawRoom, paintRoom } from './observatory-room.js';
 import { C, ROUTE_COLOR, artRng, font, glow, makeCanvas, spacedText, withAlpha } from './palette.js';
@@ -21,6 +21,7 @@ import { paintFloor, drawSlingRubbers } from './table-artwork.js';
 import { paintRamps } from './table-ramps.js';
 import { drawPlanetBumper, drawFlipper, drawStandup, drawDropTarget } from './table-pieces.js';
 import { drawGuideInsert, drawTopLane } from './table-inserts.js';
+import { drawShotTags, shotTags } from './shot-values.js';
 import { TURRET_H, drawSwitchTurret, drawMoonCradle } from './table-mechanisms.js';
 
 export const VIEW_W = 1280;
@@ -43,12 +44,22 @@ export class SceneRenderer {
     this.cabinet = paintCabinet(scale, VIEW_W, VIEW_H);
     this.glass = paintGlass(this.tableScale);
     this.flat = makeCanvas(TABLE_W * this.tableScale, TABLE_H * this.tableScale);
+    /** The close camera's sharper copies of the painted layers, made the first time it is used. */
+    this.near = null;
+    this.aim = null;
     this.phase = null;
     this.lastTime = 0;
   }
 
   toggleCamera() {
-    this.camera = this.camera === 'tilted' ? 'top' : 'tilted';
+    this.camera = { tilted: 'close', close: 'top', top: 'tilted' }[this.camera];
+    this.aim = null;
+  }
+
+  closeLayers() {
+    const scale = this.tableScale * 1.8;
+    this.near ??= { scale, floor: paintFloor(scale), ramps: paintRamps(scale), glass: paintGlass(scale), flat: makeCanvas(TABLE_W * scale, TABLE_H * scale), noTags: true };
+    return this.near;
   }
 
   /** The orrery's turn: it creeps during play and spins up while an event runs. */
@@ -61,8 +72,20 @@ export class SceneRenderer {
   }
 
   draw(ctx, session, effects, time, records) {
-    const tilted = this.camera === 'tilted';
-    ctx.drawImage(this.backdrops[this.camera], 0, 0, VIEW_W, VIEW_H);
+    // The close camera is the tilted view, magnified round the ball and painted from sharper layers.
+    const close = this.camera === 'close';
+    const tilted = this.camera !== 'top';
+    ctx.save();
+    if (close) {
+      const [x, y] = closeAim(session.machine.world.balls.filter((b) => b.active));
+      // Live play glides after the ball; a single held frame is already on it.
+      const gap = time - this.lastTime;
+      this.aim = this.aim && gap > 0 && gap < 0.2 ? [this.aim[0] + (x - this.aim[0]) * Math.min(1, gap * 7), this.aim[1] + (y - this.aim[1]) * Math.min(1, gap * 7)] : [x, y];
+      ctx.translate(CLOSE.x, CLOSE.y);
+      ctx.scale(CLOSE.zoom, CLOSE.zoom);
+      ctx.translate(-this.aim[0], -this.aim[1]);
+    }
+    ctx.drawImage(this.backdrops[tilted ? 'tilted' : 'top'], 0, 0, VIEW_W, VIEW_H);
     const still = effects.reduced;
     // A running mode keeps the room changed; the show that opened it does the changing.
     const show = effects.resonance.mood();
@@ -78,17 +101,20 @@ export class SceneRenderer {
     };
     if (tilted) drawRoom(ctx, mood);
     const guide = shotGuide(session);
-    this.panels(ctx, tilted, () => drawStarAtlas(ctx, session, time), () => drawOrreryHud(ctx, session, time, records, guide));
+    if (!close) this.panels(ctx, tilted, () => drawStarAtlas(ctx, session, time), () => drawOrreryHud(ctx, session, time, records, guide));
     const s = effects.reduced ? 0 : effects.shake;
     const ox = s ? (Math.random() - 0.5) * s : 0;
     const oy = s ? (Math.random() - 0.5) * s : 0;
     if (tilted) {
-      const flat = this.flat.getContext('2d');
-      flat.setTransform(this.tableScale, 0, 0, this.tableScale, 0, 0);
+      const art = close ? this.closeLayers() : null;
+      const target = art?.flat ?? this.flat;
+      const scale = art?.scale ?? this.tableScale;
+      const flat = target.getContext('2d');
+      flat.setTransform(scale, 0, 0, scale, 0, 0);
       flat.clearRect(0, 0, TABLE_W, TABLE_H);
-      this.drawTable(flat, session, effects, time, guide);
+      this.drawTable(flat, session, effects, time, guide, true, art ?? this);
       effects.resonance.drawCabinet(flat);
-      blitTilted(ctx, this.flat, ox, oy);
+      blitTilted(ctx, target, ox, oy, close ? 1 : 2);
       ctx.drawImage(this.cabinet, ox, oy, VIEW_W, VIEW_H);
       ctx.save();
       ctx.translate(ox, oy);
@@ -102,6 +128,8 @@ export class SceneRenderer {
       ctx.restore();
     }
     effects.resonance.drawRoom(ctx, VIEW_W, VIEW_H, this.view(tilted, ox, oy), session.machine.world.balls.filter((b) => b.active));
+    ctx.restore();
+    if (close) drawCloseHud(ctx, session, guide);
   }
 
   /** Where things on the table and in the atlas fall on this camera's screen. */
@@ -138,7 +166,7 @@ export class SceneRenderer {
     }
   }
 
-  drawTable(ctx, session, effects, time, guide = shotGuide(session), prompts = true) {
+  drawTable(ctx, session, effects, time, guide = shotGuide(session), prompts = true, art = this) {
     const m = session.machine;
     const sw = m.switch;
     // Everything on the playfield stays on it: no ring, ray or beam reaches the panels' text.
@@ -146,7 +174,7 @@ export class SceneRenderer {
     ctx.beginPath();
     ctx.rect(0, 0, TABLE_W, TABLE_H);
     ctx.clip();
-    ctx.drawImage(this.floor, 0, 0, TABLE_W, TABLE_H);
+    ctx.drawImage(art.floor, 0, 0, TABLE_W, TABLE_H);
     const p = session.progress;
     for (const c of CONSTELLATIONS) {
       const since = p.restoredAt.has(c.id) ? session.time - p.restoredAt.get(c.id) : 99;
@@ -226,13 +254,13 @@ export class SceneRenderer {
     for (const b of floorBalls) {
       effects.resonance.drawBacking(ctx, b);
       effects.drawTrail(ctx, b);
-      drawBall(ctx, b);
+      drawBall(ctx, b, null, effects.tintOf(b));
     }
     drawFlipper(ctx, m.flipperL);
     drawFlipper(ctx, m.flipperR);
     drawPlunger(ctx, m.plunger);
 
-    ctx.drawImage(this.ramps, 0, 0, TABLE_W, TABLE_H);
+    ctx.drawImage(art.ramps, 0, 0, TABLE_W, TABLE_H);
     if (session.eclipse > 0 || session.finale?.phase === 'final') drawRouteGlow(ctx, RAMPS.deep.line, C.deep, time, still);
     drawRouteLights(ctx, RAMPS[pending].line, ROUTE_COLOR[pending], time, still);
     // The primary ramp's own wire chases toward its exit: the path the shot will take.
@@ -240,12 +268,14 @@ export class SceneRenderer {
     if (guide.primary === 'telescope') drawRouteLights(ctx, RAMPS.telescope.line, guide.shots.telescope.state === 'jackpot' ? '#ffd65a' : C.teal, time + 0.23, still);
     drawMoonCradle(ctx, m.cradle, time);
     effects.resonance.drawRails(ctx);
+    // What each shot is worth right now, at its entrance.
+    if (prompts && !art.noTags && !session.meridian.choosing()) drawShotTags(ctx, shotTags(session, guide), floorBalls, effects.made, time, still);
     effects.resonance.drawSky(ctx, floorBalls);
     for (const b of rampBalls) {
       drawRailChaser(ctx, b, sw.route);
       effects.resonance.drawBacking(ctx, b);
       effects.drawTrail(ctx, b);
-      drawBall(ctx, b);
+      drawBall(ctx, b, null, effects.tintOf(b));
     }
     m.cradle.forEach((b, i) => {
       const slot = CRADLE_SLOTS[Math.min(i, CRADLE_SLOTS.length - 1)];
@@ -259,11 +289,14 @@ export class SceneRenderer {
     ctx.restore();
     const mb = m.meridian.ball;
     if (mb) drawHeldBall(ctx, mb.x, mb.y, mb.r, C.parchment, time);
-    if (prompts) drawMeridianChoice(ctx, session);
-    ctx.drawImage(this.glass, 0, 0, TABLE_W, TABLE_H);
+    ctx.drawImage(art.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);
     effects.drawOver(ctx);
     effects.drawFloats(ctx);
+    if (prompts) {
+      drawSurgeStatus(ctx, session);
+      drawMeridianChoice(ctx, session, time, still);
+    }
     if (session.tilted) {
       ctx.fillStyle = withAlpha('#ff6b6b', 0.7 + 0.3 * Math.sin(time * 8));
       ctx.font = font(44, '700');
@@ -271,6 +304,28 @@ export class SceneRenderer {
     }
     ctx.restore();
   }
+}
+
+/** With the side panels out of frame, the close view keeps the score and the goal in its corners. */
+function drawCloseHud(ctx, session, guide) {
+  const card = (x, w, top, bottom) => {
+    ctx.fillStyle = 'rgba(8,8,22,0.9)';
+    ctx.beginPath();
+    ctx.roundRect(x, 12, w, 62, 8);
+    ctx.fill();
+    ctx.strokeStyle = C.brass;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#fff3c9';
+    ctx.font = font(26, '700');
+    spacedText(ctx, top, x + w / 2, 42, 1);
+    ctx.fillStyle = C.parchment;
+    ctx.font = font(12, '700');
+    spacedText(ctx, bottom, x + w / 2, 63, 1.2);
+  };
+  const ball = session.practice ? 'PRACTICE' : `BALL ${session.ballNumber}${session.demo ? ' · DEMO PLAY' : ''}`;
+  card(12, 300, Math.round(session.score).toLocaleString('en-US'), ball);
+  card(VIEW_W - 332, 320, guide.goal.title, 'C · CLOSE CAMERA');
 }
 
 /** Lamps on both rails beside a ramp ball: a chaser that travels with the real ball. */

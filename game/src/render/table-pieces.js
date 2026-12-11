@@ -194,6 +194,30 @@ export function drawPlanetBumper(ctx, b, since, time) {
   ctx.restore();
 }
 
+/** The arc the bat has just swept, from its real angular velocity; nothing while it rests. */
+function drawSwing(ctx, f, len) {
+  if (Math.abs(f.omega) < 4) return;
+  const dir = Math.sign(f.tip().x - f.px) || 1;
+  const lo = Math.min(f.rest, f.up);
+  const hi = Math.max(f.rest, f.up);
+  const from = Math.min(hi, Math.max(lo, f.angle - f.omega * 0.045));
+  if (Math.abs(f.angle - from) < 0.05) return;
+  const at = (a, r) => [f.px + dir * Math.cos(a) * r, f.py + Math.sin(a) * r - 9];
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [r, width, alpha] of [[len, 5, 0.75], [len * 0.78, 3, 0.45], [len * 0.56, 2, 0.28]]) {
+    for (let i = 0; i < 8; i++) {
+      ctx.strokeStyle = `rgba(255,240,205,${(alpha * (i + 1)) / 8})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(...at(from + ((f.angle - from) * i) / 8, r));
+      ctx.lineTo(...at(from + ((f.angle - from) * (i + 1)) / 8, r));
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawFlipper(ctx, f) {
   const tip = f.tip();
   const dx = tip.x - f.px;
@@ -201,6 +225,7 @@ export function drawFlipper(ctx, f) {
   const len = Math.hypot(dx, dy);
   const ang = Math.atan2(dy, dx);
   const lift = 9;
+  drawSwing(ctx, f, len);
   ctx.save();
   ctx.translate(f.px, f.py);
   ctx.rotate(ang);

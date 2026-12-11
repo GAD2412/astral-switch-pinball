@@ -9,7 +9,7 @@ const MAX_PARTICLES = 360;
 const MAX_RINGS = 40;
 /** One trail tint a ball, so multiball paths stay apart. */
 const TRAIL_TINTS = ['#cfe3ff', '#ffd9a0', '#a8f0e0', '#e3c9ff'];
-const TRAIL_SAMPLES = 10;
+const TRAIL_SAMPLES = 16;
 
 /** How an award was made up, from the scoring cue's own numbers; '' when it is just the base value. */
 export function breakdown({ v, base, mult = 1, combo = 0 }) {
@@ -26,6 +26,9 @@ export class Effects {
     this.floats = [];
     this.beams = [];
     this.flares = [];
+    this.bursts = [];
+    /** Shot id to seconds since it was made, so its tag can flash. */
+    this.made = new Map();
     /** Presentation randomness only; tools swap in a seeded source so a replay's frames repeat. */
     this.rand = Math.random;
     this.trails = new Map();
@@ -55,6 +58,17 @@ export class Effects {
   ring(x, y, color, radius = 40, life = 0.45) {
     if (this.rings.length >= MAX_RINGS) this.rings.shift();
     this.rings.push({ x, y, color, radius, life, age: 0 });
+  }
+
+  /** The spiked star of a hard contact, thrown the way the ball left. */
+  burst(x, y, color, size = 26, dir = null) {
+    if (this.reduced) return;
+    if (this.bursts.length >= 10) this.bursts.shift();
+    const spikes = Array.from({ length: 9 }, (_, i) => {
+      const a = dir === null ? (i / 9) * Math.PI * 2 + this.rand() * 0.4 : dir + (i / 8 - 0.5) * 2.6;
+      return [Math.cos(a), Math.sin(a), 0.55 + this.rand() * 0.45];
+    });
+    this.bursts.push({ x, y, color, size, spikes, age: 0, life: 0.16 });
   }
 
   /** A short score or word rising from where it was earned. */
@@ -100,6 +114,12 @@ export class Effects {
     this.rings = this.rings.filter((r) => r.age < r.life);
     for (const f of this.floats) f.age += dt;
     this.floats = this.floats.filter((f) => f.age < f.life);
+    for (const [id, age] of this.made) {
+      if (age > 1) this.made.delete(id);
+      else this.made.set(id, age + dt);
+    }
+    for (const b of this.bursts) b.age += dt;
+    this.bursts = this.bursts.filter((b) => b.age < b.life);
     for (const f of this.flares) f.age += dt;
     this.flares = this.flares.filter((f) => f.age < f.life);
     for (const b of this.beams) b.age += dt;
@@ -167,10 +187,10 @@ export class Effects {
       ctx.fillStyle = f.color;
       ctx.strokeStyle = 'rgba(6,4,16,0.85)';
       ctx.lineWidth = 3;
-      ctx.font = font(Math.round((f.big ? 21 : 15) * (1 + Math.max(0, 0.14 - f.age) * 3.2)), '700');
+      ctx.font = font(Math.round((f.big ? 25 : 17) * (1 + Math.max(0, 0.14 - f.age) * 3.2)), '700');
       let y = f.y - k * 26;
       // Keep labels off the shot inserts in front of the Orrery: they read above that band.
-      if (f.x > 160 && f.x < 380 && y > 405 && y < 520) y = 405 - (f.big ? 6 : 0);
+      if (f.x > 160 && f.x < 380 && y > 340 && y < 520) y = 340 - (f.big ? 10 : 0);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
       ctx.textAlign = 'center';
       // Every label stays on the table, however near the rail it was earned.
@@ -179,8 +199,13 @@ export class Effects {
       if (f.big) {
         ctx.fillStyle = 'rgba(6,4,16,0.72)';
         ctx.beginPath();
-        ctx.roundRect(f.x - w / 2, y - 21, w, f.sub ? 48 : 30, 6);
+        ctx.roundRect(f.x - w / 2, y - 23, w, f.sub ? 50 : 32, 6);
         ctx.fill();
+        ctx.strokeStyle = f.color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(6,4,16,0.85)';
+        ctx.lineWidth = 3;
         ctx.fillStyle = f.color;
       }
       ctx.strokeText(f.text, f.x, y);
@@ -197,6 +222,22 @@ export class Effects {
   }
 
   drawOver(ctx) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const b of this.bursts) {
+      const k = b.age / b.life;
+      for (const [cx, cy, len] of b.spikes) {
+        const r0 = 9 + b.size * 0.7 * k;
+        const r1 = 9 + b.size * len * (0.6 + k);
+        ctx.strokeStyle = withAlpha(b.color, 1 - k);
+        ctx.lineWidth = 3.2 * (1 - k) + 0.6;
+        ctx.beginPath();
+        ctx.moveTo(b.x + cx * r0, b.y + cy * r0);
+        ctx.lineTo(b.x + cx * r1, b.y + cy * r1);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
     for (const p of this.particles) {
       const k = 1 - p.age / p.life;
       ctx.fillStyle = withAlpha(p.color, k);
@@ -206,35 +247,46 @@ export class Effects {
     }
   }
 
-  /** A tapered streak along where the ball really was; it ends under the ball, never over it. */
+  /** The tint a ball's trail and locator ring share; none while one ball is in play. */
+  tintOf(ball) {
+    return this.trails.size > 1 ? TRAIL_TINTS[[...this.trails.keys()].indexOf(ball.id) % TRAIL_TINTS.length] : null;
+  }
+
+  /**
+   * A tapered streak along where the ball really was, longer and brighter the faster it moves; it
+   * ends under the ball, never over it.
+   */
   drawTrail(ctx, ball) {
-    const t = this.trails.get(ball.id);
-    if (!t || t.length < 3 || this.reduced) return;
+    const all = this.trails.get(ball.id);
+    if (!all || all.length < 3 || this.reduced) return;
     const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed < 200) return;
-    const a = Math.min(0.8, (speed - 200) / 900);
-    const color = TRAIL_TINTS[this.trails.size > 1 ? [...this.trails.keys()].indexOf(ball.id) % TRAIL_TINTS.length : 0];
+    if (speed < 160) return;
+    const t = all.slice(-Math.min(all.length, Math.max(4, Math.round(speed / 80))));
+    const a = Math.min(0.9, 0.2 + (speed - 160) / 900);
+    const color = this.tintOf(ball) ?? TRAIL_TINTS[0];
     ctx.save();
     ctx.lineCap = 'round';
-    for (let i = 1; i < t.length; i++) {
-      const [x0, y0] = t[i - 1];
-      const [x1, y1] = t[i];
-      // A jump (kickout, turret) is not a path the ball travelled.
-      if (Math.hypot(x1 - x0, y1 - y0) > 70) continue;
-      const k = i / (t.length - 1);
-      ctx.strokeStyle = withAlpha(color, a * k * k);
-      ctx.lineWidth = ball.r * 1.7 * k;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
+    for (const [tint, width, strength] of [[color, 1.9, 1], ['#ffffff', 0.5, 0.9]]) {
+      for (let i = 1; i < t.length; i++) {
+        const [x0, y0] = t[i - 1];
+        const [x1, y1] = t[i];
+        // A jump (kickout, turret) is not a path the ball travelled.
+        if (Math.hypot(x1 - x0, y1 - y0) > 70) continue;
+        const k = i / (t.length - 1);
+        ctx.strokeStyle = withAlpha(tint, a * strength * k * k);
+        ctx.lineWidth = ball.r * width * k;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 }
 
 /** A chrome ball: dark environment band, sky reflection, a hard specular highlight and a shadow. */
-export function drawBall(ctx, b, tint = null) {
+export function drawBall(ctx, b, tint = null, ring = null) {
   const raised = b.layer === LAYER_RAMP;
   const r = b.r;
   const sh = raised ? 9 : 4;
@@ -244,17 +296,22 @@ export function drawBall(ctx, b, tint = null) {
   ctx.fill();
   // A faint halo so the ball always reads against the dark star map.
   const halo = ctx.createRadialGradient(b.x, b.y, r * 0.8, b.x, b.y, r * 2);
-  halo.addColorStop(0, 'rgba(220,235,255,0.28)');
+  halo.addColorStop(0, 'rgba(220,235,255,0.45)');
   halo.addColorStop(1, 'rgba(220,235,255,0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(b.x, b.y, r * 2, 0, Math.PI * 2);
   ctx.fill();
   // A thin dark rim at the true radius keeps the chrome readable over bright inserts.
-  ctx.strokeStyle = 'rgba(8,8,16,0.85)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(8,8,16,0.9)';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(b.x, b.y, r + 0.5, 0, Math.PI * 2);
+  ctx.arc(b.x, b.y, r + 1, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = ring ?? 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = ring ? 2.2 : 1.2;
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, r + (ring ? 3.6 : 2.6), 0, Math.PI * 2);
   ctx.stroke();
   const g = ctx.createRadialGradient(b.x - r * 0.35, b.y - r * 0.45, r * 0.1, b.x, b.y, r);
   g.addColorStop(0, '#ffffff');

@@ -212,7 +212,7 @@ function ledgerPlate(ctx) {
   });
   panel(ctx, 640, 82, 560, 300);
   heading(ctx, 'CONTROLS', 668, 120, 22);
-  [['Z · Left Shift · ◀', 'left flipper'], ['M · Right Shift · ▶', 'right flipper'], ['Space (hold, release)', 'plunger'], ['X · .', 'nudge (too much tilts the table)'], ['P · Esc', 'pause'], ['C', 'tilted or top-down camera'], ['S', 'sound'], ['H', 'this codex']].forEach(([k, what], i) => {
+  [['Z · Left Shift · ◀', 'left flipper'], ['M · Right Shift · ▶', 'right flipper'], ['Space (hold, release)', 'plunger'], ['X · .', 'nudge (too much tilts the table)'], ['P · Esc', 'pause'], ['C', 'tilted, close-up or top-down camera'], ['S', 'sound'], ['H', 'this codex']].forEach(([k, what], i) => {
     heading(ctx, k, 668, 156 + i * 27, 15, '#fff3d6');
     line(ctx, what, 900, 156 + i * 27, 15);
   });

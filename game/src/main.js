@@ -12,6 +12,8 @@ import { PHYSICS } from './physics/physics-world.js';
 import { Effects, breakdown } from './render/ball-and-effects.js';
 import { MAJOR } from './render/celestial-resonance.js';
 import { C } from './render/palette.js';
+import { STABILIZE_SAVE } from './rules/meridian.js';
+import { SCORE } from './rules/scoring.js';
 import { KeyboardControls } from './input/keyboard-controls.js';
 import { SoundSynth } from './audio/sound-synth.js';
 import { makeAutoplay, autoplayStep } from './demo/autoplay-player.js';
@@ -42,7 +44,7 @@ function fitCanvas() {
   return dpr;
 }
 const dpr = fitCanvas();
-const renderer = new SceneRenderer(dpr, params.get('cam') === 'top' ? 'top' : 'tilted');
+const renderer = new SceneRenderer(dpr, ['top', 'close'].includes(params.get('cam')) ? params.get('cam') : 'tilted');
 const effects = new Effects({ reducedMotion: params.get('motion') === 'reduced' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) });
 const sound = new SoundSynth();
 const records = new RecordsStore();
@@ -80,6 +82,8 @@ function toTitle() {
 
 /** Turn the session's cues into light and sound. */
 function present(cues, withSound = true) {
+  // A jackpot paid by the same shot names the moment; the shot's own popup would only cover it.
+  const paid = cues.some((c) => c.type === 'jackpot');
   for (const c of cues) {
     if (withSound) sound.play(c);
     // The big celebrations name the award themselves, so the small rising text stays out of their way.
@@ -98,13 +102,15 @@ function present(cues, withSound = true) {
           effects.sparks(b.x, b.y, look.spark, Math.round(6 + 12 * k), 180 + 240 * k, Math.atan2(c.y - b.y, c.x - b.x));
           effects.flare(b.x, b.y, look.ring, b.r + 40 + 34 * k, 0.2);
           effects.ring(b.x, b.y, look.ring, b.r + 14 + 18 * k, 0.3);
+          if (k > 0.45) effects.burst(b.x + (b.r + 4) * Math.cos(Math.atan2(c.y - b.y, c.x - b.x)), b.y + (b.r + 4) * Math.sin(Math.atan2(c.y - b.y, c.x - b.x)), '#ffffff', 16 + 22 * k, Math.atan2(c.y - b.y, c.x - b.x));
           if (k > 0.6) effects.bang(1.4 * k);
           if (b.planet === 'jupiter') effects.ring(b.x, b.y, look.spark, b.r + 6, 0.22);
-          if (c.v >= 750) effects.float(b.x, b.y - b.r - 10, `+${fmt(c.v)}`, look.ring);
+          if (c.v >= 100) effects.float(b.x, b.y - b.r - 10, `+${fmt(c.v)}`, look.ring);
         }
         break;
       }
       case 'shot': {
+        effects.made.set(c.insert, 0);
         const ins = SHOT_INSERTS[c.insert];
         if (ins) {
           // Level 2 (a named shot) and 3 (a combo): stronger with every link of the combo.
@@ -118,7 +124,7 @@ function present(cues, withSound = true) {
           }
           const name = c.insert === 'leftOrbit' || c.insert === 'rightOrbit' ? 'ORBIT' : c.insert.toUpperCase();
           const how = breakdown(c);
-          if (!hero) effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2 || !!how, how);
+          if (!hero && !paid) effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2 || !!how, how);
         }
         break;
       }
@@ -127,7 +133,8 @@ function present(cues, withSound = true) {
         if (c.x === undefined || c.speed < 500) break;
         const k = Math.min(1, c.speed / 2400);
         effects.sparks(c.x, c.y, '#fff3d6', Math.round(3 + 7 * k), 140 + 220 * k, Math.atan2(c.vy, c.vx));
-        if (k > 0.45) {
+        if (k > 0.35) {
+          effects.burst(c.x, c.y, '#fff6dd', 18 + 26 * k, Math.atan2(c.vy, c.vx));
           effects.flare(c.x, c.y, '#ffe9b0', 28 + 40 * k, 0.16);
           effects.ring(c.x, c.y, '#fff3d6', 18 + 22 * k, 0.22);
         }
@@ -208,12 +215,16 @@ function present(cues, withSound = true) {
         effects.sparks(MERIDIAN.cradle[0], MERIDIAN.cradle[1] + 27, '#ffd65a', 6 * c.n, 180);
         break;
       case 'meridianCaught':
+        effects.made.set('center', 0);
         effects.ring(...MERIDIAN.cradle, '#fff3d6', 70, 0.7);
         effects.sparks(...MERIDIAN.cradle, '#ffd65a', 26, 300);
         effects.bang(3);
         break;
       case 'meridianRelease':
         effects.ring(...MERIDIAN.cradle, c.route === 'surge' ? C.solar : C.lunar, 56, 0.5);
+        // The consequence of the choice, said where it was made.
+        if (c.route === 'surge') effects.float(MERIDIAN.cradle[0], 520, 'SURGE TAKEN', C.solar, true, `jackpot ${fmt(SCORE.meridianJackpot)} · hit a ramp or orbit`);
+        else effects.float(MERIDIAN.cradle[0], 520, 'STABILIZED', C.lunar, true, `${STABILIZE_SAVE} s ball save · kickback lit`);
         break;
       case 'constellation':
         effects.bang(5);

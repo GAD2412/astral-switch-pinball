@@ -175,7 +175,6 @@ export function drawGuideInsert(ctx, ins, color, g, primary, time, still = false
     ctx.stroke();
   }
   ctx.restore();
-  if (primary && g.reward) drawRewardPlate(ctx, ins, col, g.reward);
 }
 
 function arrowPath(ctx, s) {
@@ -202,27 +201,6 @@ function chevron(ctx, x, y, w) {
   ctx.fill();
 }
 
-/** The live award of the primary shot, on a small brass plate beside its insert. */
-function drawRewardPlate(ctx, ins, color, reward) {
-  const text = reward >= 1e6 ? `${(reward / 1e6).toFixed(reward % 1e6 ? 1 : 0)}M` : `${Math.round(reward / 1000)}K`;
-  ctx.save();
-  ctx.font = font(11, '700');
-  const w = ctx.measureText(text).width + 12;
-  const x = Math.min(548 - w / 2, Math.max(12 + w / 2, ins.x));
-  const y = ins.y + 36;
-  ctx.fillStyle = 'rgba(12,8,4,0.88)';
-  ctx.strokeStyle = withAlpha(color, 0.9);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - 8, w, 16, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#fff3d6';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 0.5);
-  ctx.restore();
-}
 
 export function drawTopLane(ctx, lane, lit, time) {
   ctx.save();

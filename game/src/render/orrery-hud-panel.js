@@ -1,6 +1,7 @@
 // The Orrery dial: the right instrument. Score and ball, the Astral Switch's route on a big
 // brass dial, the next shot in words, and the running multipliers and timers.
 
+import { majorShotValue } from './shot-values.js';
 import { CHOICE_TIME, LATCHES, SURGE_TIME } from '../rules/meridian.js';
 import { BALLS_PER_GAME, fmt } from '../rules/game-session.js';
 import { MULTIPLIER_CAP, SCORE, nextHouseRecord } from '../rules/scoring.js';
@@ -158,7 +159,8 @@ function drawTarget(ctx, session, cx, y, w) {
 function shotRows(session, guide) {
   const { shots } = guide;
   const lit = (id) => ['mission', 'lock', 'jackpot', 'super'].includes(shots[id].state);
-  const pays = (id, base) => (shots[id].state === 'combo' ? base + shots[id].reward : shots[id].reward || base);
+  // The same sums the playfield tags show (see shot-values.js).
+  const pays = (id) => (['jackpot', 'super'].includes(shots[id].state) ? shots[id].reward : majorShotValue(session, id));
   const md = session.meridian;
   const shut = !!(session.multiball || session.finale);
   const gate = shut ? ['MERIDIAN GATE', 'SHUT']
@@ -167,9 +169,9 @@ function shotRows(session, guide) {
       : ['MERIDIAN GATE', `${LATCHES - md.latches.size} SHOTS`];
   const route = guide.route.pending;
   return [
-    [shots.orrery.state === 'lock' ? 'MOON LOCK' : 'ORRERY RAMP', fmt(pays('orrery', SCORE.orreryRamp)), lit('orrery')],
-    ['TELESCOPE RAMP', fmt(pays('telescope', SCORE.telescopeRamp)), lit('telescope')],
-    ['EITHER ORBIT', fmt(pays('leftOrbit', SCORE.orbit)), lit('leftOrbit') || lit('rightOrbit')],
+    [shots.orrery.state === 'lock' ? 'MOON LOCK' : 'ORRERY RAMP', fmt(pays('orrery')), lit('orrery')],
+    ['TELESCOPE RAMP', fmt(pays('telescope')), lit('telescope')],
+    ['EITHER ORBIT', fmt(pays('leftOrbit')), lit('leftOrbit') || lit('rightOrbit')],
     [...gate, !shut && (lit('center') || md.latches.size >= LATCHES)],
     [`${route.toUpperCase()} ROUTE`, fmt(SCORE.route[route]), false],
     ['COMET BANK', fmt(SCORE.dropBank), lit('comet')],

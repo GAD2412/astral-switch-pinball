@@ -104,7 +104,7 @@ export function drawPieceFloor(ctx, p, still) {
 function title(ctx, p, a, still) {
   const pop = still ? 1 : 1 + 0.5 * (1 - easeOut(p.age / 0.28));
   ctx.save();
-  ctx.translate(ORRERY_INSERT.x, 562);
+  ctx.translate(ORRERY_INSERT.x, 570);
   ctx.scale(pop, pop);
   ctx.globalAlpha = a;
   ctx.textBaseline = 'middle';
@@ -117,8 +117,8 @@ function title(ctx, p, a, still) {
     ctx.fillStyle = fill;
     spacedText(ctx, text, 0, y, spacing);
   };
-  line(p.title, 0, 46, p.colors[0], 3);
-  line(p.sub, 32, 15, IVORY, 3);
+  line(p.title, 0, 36, p.colors[0], 3);
+  line(p.sub, 25, 13, IVORY, 3);
   ctx.restore();
 }
 
@@ -127,7 +127,7 @@ export function drawPieceSky(ctx, p, still, balls) {
   const a = pieceStrength(p);
   if (!a || !(p.title || SHOWS[p.kind].air)) return;
   ctx.save();
-  cutOut(ctx, balls.map((b) => [b.x, b.y, b.r * 2.6]), TABLE_W, TABLE_H);
+  cutOut(ctx, balls.map((b) => [b.x, b.y, b.r * 1.7]), TABLE_W, TABLE_H);
   play('air', ctx, p, still);
   if (p.title) title(ctx, p, a, still);
   ctx.restore();

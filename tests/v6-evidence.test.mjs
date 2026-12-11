@@ -39,7 +39,7 @@ test('trails and sparks stay bounded, and a trail follows real ball positions on
   const fx = new Effects();
   const ball = { id: 1, active: true, x: 0, y: 0, vx: 900, vy: 0, r: 9 };
   for (let i = 0; i < 40; i++) fx.update(1 / 60, [Object.assign(ball, { x: i })]);
-  assert.deepEqual(fx.trails.get(1).map((p) => p[0]), [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
+  assert.deepEqual(fx.trails.get(1).map((p) => p[0]), [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
   for (let i = 0; i < 100; i++) fx.sparks(0, 0, '#fff', 20, 200, 0);
   assert.equal(fx.particles.length, 360);
   assert.ok(fx.particles.every((p) => p.vx > 0 && Math.abs(Math.atan2(p.vy, p.vx)) <= 0.75));

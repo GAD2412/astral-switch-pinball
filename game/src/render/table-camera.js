@@ -8,8 +8,6 @@ import { TABLE_H, TABLE_W } from '../table/table-layout.js';
  * space above it is the backbox. */
 export const TILT = { cx: 640, y: 80, h: 712, far: 480, near: 690 };
 
-const STEP = 2;
-
 /** Table row (0..1) and half width seen at screen row t (0 far … 1 near). */
 export function projectRow(t) {
   const r = TILT.far / TILT.near;
@@ -27,7 +25,26 @@ export function toScreen(u, v, z = 0) {
   return [TILT.cx + (u - TABLE_W / 2) * px, TILT.y + t * TILT.h - z * px * 0.9, px];
 }
 
-export function blitTilted(ctx, flat, ox = 0, oy = 0) {
+/** The close view: how much it magnifies, and the screen point it holds. */
+export const CLOSE = { zoom: 1.85, x: 640, y: 400 };
+
+/**
+ * Where the close camera looks: the lowest ball in play (the one the flippers must answer), kept far
+ * enough from the table's edges that the view stays on the cabinet. Table coordinates in, screen out.
+ */
+export function closeAim(balls) {
+  const low = balls.reduce((a, b) => (!a || b.y > a.y ? b : a), null);
+  // Near the bottom it holds the flippers in frame under the ball.
+  const [x, y] = toScreen(low ? low.x : TABLE_W / 2, !low || low.y > 470 ? Math.max(low?.y ?? 0, 625) : low.y);
+  const halfW = CLOSE.x / CLOSE.zoom;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  return [
+    clamp(x, TILT.cx - TILT.near / 2 + halfW - 20, TILT.cx + TILT.near / 2 - halfW + 20),
+    clamp(y, TILT.y + CLOSE.y / CLOSE.zoom - 40, TILT.y + TILT.h - (800 - CLOSE.y) / CLOSE.zoom + 10),
+  ];
+}
+
+export function blitTilted(ctx, flat, ox = 0, oy = 0, STEP = 2) {
   const sy = flat.height / TABLE_H;
   let { v: v0, half } = projectRow(0);
   for (let j = 0; j < TILT.h; j += STEP) {
