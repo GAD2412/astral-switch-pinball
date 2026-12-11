@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![Twin Moon Multiball: the moons rise as a ramp jackpot pays 1,000,000, shown as 500,000 × 2](screenshots/1-cover.jpg)
+![The sky restored: five constellations draw across the table as the finale pays 10,000,000, three balls live](screenshots/1-cover.jpg)
 
 Every named shot carries its value at its own entrance, read from the rules: what it pays now, when
 it is lit, when it holds a jackpot and when it is shut.
@@ -50,7 +50,7 @@ in `docs/meridian-gate.md`.
 **H** on the title or pause screen opens the Codex: the live table with every shot numbered, the five
 constellations and the modes, and the points and controls, all read from the rules' own constants.
 **C** cycles the tilted cabinet view, a close-up that follows the lowest ball with the flippers or
-mechanism it is meeting, and a flat top-down view. All three are the same live game.
+mechanism it is meeting (and draws back to frame the Meridian choice), and a flat top-down view. All three are the same live game.
 
 ## The machine and its room
 
@@ -84,9 +84,12 @@ When a goal needs a different route, the ALIGN insert turns the colour of that r
 ALIGN target that turns the switch there stays lit under a pulsing halo while the other goes dark. The chosen route's wire chases toward its end, and
 a turn queued while the turret holds a ball shows as a blinking pointer at its next exit.
 
-Hits answer in proportion: a bumper flashes locally (Mars ember, Jupiter banded, Saturn pale gold,
-scaled by impact speed) with a small score, a named shot rings its insert and shows its points, and
-a combo climbs in light and pitch. The big moments each move in their own way (below). While a mode
+Hits answer in proportion, from the contact point, direction and impact speed the physics reports:
+a flipper throws a crescent and sparks the way the ball left; each planet answers in its own material
+(Mars a hot ember face, Jupiter cloud bands rippling round the globe, Saturn a charge running round
+its ring) and rocks away from the blow; targets and slings ring along their own faces. A ramp's wires
+light behind the ball climbing it, a completed orbit lights the sweep it drew, a named shot shows its
+points, and a combo climbs in light and pitch. The big moments each move in their own way (below). While a mode
 runs, the room keeps it: Radiant warms the windows, Eclipse dims the observatory, adds a countdown
 arc and lights the DEEP wire, and the finale holds the dome open.
 
@@ -171,10 +174,12 @@ the same flipper and plunger inputs a person does), replayed from its seed with 
 captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
 NOT RECORDED** because those games never reach the high-score table.
 
-The four frames: Twin Moon Multiball as a doubled jackpot pays (seed 11); the close camera (**C**)
-as the Eclipse Gate is restored (seed 364); the Phoenix Jackpot (seed 4); and the results card of a
-game that restored the sky (seed 364). `?shot=gate` shows the Meridian choice with both return paths
-lit, `?shot=restored` the finale, `?shot=eclipse` totality and `?shot=wizard` Wizard Mode.
+The four frames: the finale pays 10,000,000 as the five restored constellations draw across the
+table (seed 364); the close camera (**C**) as three planets are struck in Twin Moon Multiball (seed
+76); the Meridian choice in the close view, with both courses and their return paths (seed 13); and
+the results card of the game that restored the sky (seed 364). `?shot=multiball` shows the moons
+rising, `?shot=phoenix` the Phoenix Jackpot, `?shot=eclipse` totality and `?shot=wizard` Wizard
+Mode.
 
 The results card shows the game's own tally: best combo, major shots, multiballs, Syzygies,
 jackpots, super jackpots, how far the finale got, where the points came from, and each restored

@@ -68,6 +68,7 @@ function startGame(practice = null) {
   session = new GameSession({ seed: (Date.now() & 0xffff) + 1, practice });
   effects.particles = [];
   effects.resonance.reset();
+  effects.wakes = [];
   state = 'play';
   wasRecord = false;
 }
@@ -96,16 +97,18 @@ function present(cues, withSound = true) {
       case 'bumper': {
         const b = BUMPERS.find((x) => x.id === c.id);
         if (b) {
-          // Level 1 of the hierarchy: local only, scaled by the real impact speed, one identity per planet.
-          const k = Math.min(1, (c.speed ?? 400) / 900);
+          // Local only, scaled by the real impact speed, one material per planet.
+          const k = Math.min(1, Math.max(0, ((c.speed ?? 400) - 150) / 750));
+          const angle = Math.atan2(c.ny ?? c.y - b.y, c.nx ?? c.x - b.x);
+          const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
           const look = PLANET_HIT[b.planet];
-          effects.sparks(b.x, b.y, look.spark, Math.round(6 + 12 * k), 180 + 240 * k, Math.atan2(c.y - b.y, c.x - b.x));
-          effects.flare(b.x, b.y, look.ring, b.r + 40 + 34 * k, 0.2);
-          effects.ring(b.x, b.y, look.ring, b.r + 14 + 18 * k, 0.3);
-          if (k > 0.45) effects.burst(b.x + (b.r + 4) * Math.cos(Math.atan2(c.y - b.y, c.x - b.x)), b.y + (b.r + 4) * Math.sin(Math.atan2(c.y - b.y, c.x - b.x)), '#ffffff', 16 + 22 * k, Math.atan2(c.y - b.y, c.x - b.x));
+          // The contact is on the skirt facing the ball; the globe above it takes the light.
+          effects.impact(b.planet, { x: b.x + cos * (b.r + 3), y: b.y - 8 + sin * (b.r + 3), cx: b.x, cy: b.y - 22, r: b.r, angle, k });
+          effects.struck.set(b.id, { angle, k, age: 0 });
+          effects.sparks(b.x + cos * (b.r + 3), b.y - 8 + sin * (b.r + 3), look.spark, Math.round(4 + 10 * k), 200 + 260 * k, angle, b.planet === 'mars' ? 500 : 0);
           if (k > 0.6) effects.bang(1.4 * k);
-          if (b.planet === 'jupiter') effects.ring(b.x, b.y, look.spark, b.r + 6, 0.22);
-          if (c.v >= 100) effects.float(b.x, b.y - b.r - 10, `+${fmt(c.v)}`, look.ring);
+          // The score lifts off the far side of the planet, clear of the ball that earned it.
+          if (c.v >= 100) effects.float(b.x - (cos >= 0 ? 1 : -1) * (b.r + 12), b.y - b.r - 22, `+${fmt(c.v)}`, look.ring);
         }
         break;
       }
@@ -129,37 +132,38 @@ function present(cues, withSound = true) {
         break;
       }
       case 'flipperHit': {
-        // Ordinary: a quick spark where the flipper struck the ball; a hard strike adds light and a ring.
+        // Ordinary: sparks where the flipper met the ball; the harder the strike, the more of both.
         if (c.x === undefined || c.speed < 500) break;
-        const k = Math.min(1, c.speed / 2400);
-        effects.sparks(c.x, c.y, '#fff3d6', Math.round(3 + 7 * k), 140 + 220 * k, Math.atan2(c.vy, c.vx));
-        if (k > 0.35) {
-          effects.burst(c.x, c.y, '#fff6dd', 18 + 26 * k, Math.atan2(c.vy, c.vx));
-          effects.flare(c.x, c.y, '#ffe9b0', 28 + 40 * k, 0.16);
-          effects.ring(c.x, c.y, '#fff3d6', 18 + 22 * k, 0.22);
-        }
+        const k = Math.min(1, (c.speed - 500) / 1900);
+        const angle = Math.atan2(c.ny ?? -1, c.nx ?? 0);
+        const away = Math.atan2(c.vy, c.vx);
+        const [x, y] = [c.x - Math.cos(angle) * PHYSICS.ballRadius, c.y - Math.sin(angle) * PHYSICS.ballRadius];
+        effects.impact('flipper', { x, y, angle, out: away, k });
+        effects.sparks(x, y, '#ffe6b8', Math.round(3 + 11 * k), 220 + 360 * k, away);
         break;
       }
       case 'sling':
-        if (c.x !== undefined) {
-          effects.sparks(c.x, c.y, C.solar, 7, 230, Math.atan2(c.vy, c.vx));
-          effects.flare(c.x, c.y, C.solar, 46, 0.18);
-        }
-        break;
       case 'standup':
-      case 'drop':
-        if (c.x !== undefined) {
-          effects.sparks(c.x, c.y, C.brassHi, 6, 190);
-          effects.flare(c.x, c.y, c.type === 'drop' ? C.rose : C.teal, 40, 0.2);
-        }
+      case 'drop': {
+        if (c.x === undefined) break;
+        const angle = Math.atan2(c.ny ?? c.vy ?? -1, c.nx ?? c.vx ?? 0);
+        const [x, y] = [c.x - Math.cos(angle) * PHYSICS.ballRadius, c.y - Math.sin(angle) * PHYSICS.ballRadius];
+        const color = c.type === 'sling' ? C.solar : c.type === 'drop' ? C.rose : C.teal;
+        const k = Math.min(1, (c.speed ?? 500) / 1100);
+        effects.impact(c.type === 'sling' ? 'sling' : 'tap', { x, y, angle, color, k });
+        effects.sparks(x, y, color, Math.round(3 + 5 * k), 200 + 120 * k, angle);
+        break;
+      }
+      case 'orbit':
+        effects.follow(c.x, c.y, c.side === 'left' ? C.lunar : '#9fe8ff', { life: 1.1, back: true });
         break;
       case 'bank': {
         // Target-bank completion: light runs up the three comets, then out to the kickback it armed.
-        for (const t of DROP_TARGETS) {
-          effects.flare(t.x, t.y, C.solar, 56, 0.45);
-          effects.ring(t.x, t.y, '#fff3d6', 30, 0.5);
-          effects.sparks(t.x, t.y, C.solar, 10, 260);
-        }
+        DROP_TARGETS.forEach((t, i) => {
+          effects.impact('tap', { x: t.x, y: t.y, angle: Math.PI, color: C.solar, k: 1 }, i * 0.09);
+          effects.flare(t.x, t.y, C.solar, 56, 0.3 + i * 0.12);
+          effects.sparks(t.x, t.y, C.solar, 7, 260, Math.PI);
+        });
         const mid = DROP_TARGETS[1];
         if (c.kickback) effects.beam([[mid.x, mid.y], [KICKBACK.x, KICKBACK.y - 64]], C.solar, 0.7);
         effects.float(mid.x, mid.y - 52, `COMET BANK  +${fmt(c.v)}`, '#ffe1a0', true);
@@ -168,11 +172,12 @@ function present(cues, withSound = true) {
       }
       case 'rampEnter':
         if (c.x !== undefined) {
+          // The mouth answers, then the ramp's own wires light behind the ball that is climbing it.
           const col = c.id === 'telescopeMouth' ? C.teal : C.brassHi;
           effects.flare(c.x, c.y - 10, col, 96, 0.42);
-          effects.ring(c.x, c.y - 6, '#ffffff', 42, 0.36);
-          effects.ring(c.x, c.y - 6, col, 62, 0.46);
-          effects.sparks(c.x, c.y - 6, col, 12, 240);
+          effects.impact('tap', { x: c.x, y: c.y - 6, angle: -Math.PI / 2, color: col, k: 1 });
+          effects.sparks(c.x, c.y - 6, col, 10, 300, -Math.PI / 2);
+          effects.follow(c.x, c.y, col, { life: 1.6, rails: 9 });
         }
         break;
       case 'route': {
@@ -180,7 +185,6 @@ function present(cues, withSound = true) {
         const col = ROUTE_C[c.route];
         effects.ring(x, y, col, 54, 0.6);
         effects.sparks(x, y, col, c.route === 'deep' ? 16 : 10, 240);
-        effects.beam([[SWITCH.x, SWITCH.y], [x, y]], col, 0.8);
         if (c.v) effects.float(x, y - 26, `${c.route.toUpperCase()} +${fmt(c.v)}`, col, false, breakdown(c));
         break;
       }
@@ -193,6 +197,7 @@ function present(cues, withSound = true) {
         effects.ring(KICKBACK.x, KICKBACK.y - 64, C.solar, 40, 0.8);
         break;
       case 'switchFire':
+        effects.follow(SWITCH.x, SWITCH.y, { solar: C.solar, lunar: C.lunar, deep: C.deep }[c.route], { life: 1.5, rails: 9 });
         effects.sparks(SWITCH.x, SWITCH.y, { solar: C.solar, lunar: C.lunar, deep: C.deep }[c.route], 18, 300);
         effects.ring(SWITCH.x, SWITCH.y, C.brassHi, 60, 0.5);
         break;
@@ -221,6 +226,7 @@ function present(cues, withSound = true) {
         effects.bang(3);
         break;
       case 'meridianRelease':
+        effects.follow(...MERIDIAN.cradle, c.route === 'surge' ? C.solar : C.lunar, { life: 1.4 });
         effects.ring(...MERIDIAN.cradle, c.route === 'surge' ? C.solar : C.lunar, 56, 0.5);
         // The consequence of the choice, said where it was made.
         if (c.route === 'surge') effects.float(MERIDIAN.cradle[0], 520, 'SURGE TAKEN', C.solar, true, `jackpot ${fmt(SCORE.meridianJackpot)} · hit a ramp or orbit`);

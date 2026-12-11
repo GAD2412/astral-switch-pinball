@@ -30,17 +30,21 @@ export const CLOSE = { zoom: 1.85, x: 640, y: 400 };
 
 /**
  * Where the close camera looks: the lowest ball in play (the one the flippers must answer), kept far
- * enough from the table's edges that the view stays on the cabinet. Table coordinates in, screen out.
+ * enough from the table's edges that the view stays on the cabinet. While the Meridian Gate holds the
+ * ball it draws back to take in the gate, both course plates and their return paths.
+ * Table coordinates in, [screen x, screen y, magnification] out.
  */
-export function closeAim(balls) {
+export function closeAim(balls, choosing = false) {
   const low = balls.reduce((a, b) => (!a || b.y > a.y ? b : a), null);
+  const zoom = choosing ? 1.5 : CLOSE.zoom;
   // Near the bottom it holds the flippers in frame under the ball.
-  const [x, y] = toScreen(low ? low.x : TABLE_W / 2, !low || low.y > 470 ? Math.max(low?.y ?? 0, 625) : low.y);
-  const halfW = CLOSE.x / CLOSE.zoom;
+  const [x, y] = choosing ? toScreen(TABLE_W / 2, 400) : toScreen(low ? low.x : TABLE_W / 2, !low || low.y > 470 ? Math.max(low?.y ?? 0, 625) : low.y);
+  const halfW = CLOSE.x / zoom;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   return [
     clamp(x, TILT.cx - TILT.near / 2 + halfW - 20, TILT.cx + TILT.near / 2 - halfW + 20),
-    clamp(y, TILT.y + CLOSE.y / CLOSE.zoom - 40, TILT.y + TILT.h - (800 - CLOSE.y) / CLOSE.zoom + 10),
+    clamp(y, TILT.y + CLOSE.y / zoom - 40, TILT.y + TILT.h - (800 - CLOSE.y) / zoom + 10),
+    zoom,
   ];
 }
 

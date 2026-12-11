@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameSession } from '../game/src/rules/game-session.js';
 import { HOUSE_RECORDS, POINT_SOURCES, nextHouseRecord } from '../game/src/rules/scoring.js';
-import { Effects, breakdown } from '../game/src/render/ball-and-effects.js';
+import { Effects, breakdown, lastSweep } from '../game/src/render/ball-and-effects.js';
 
 test('every scored point is listed under one source on the results card', () => {
   const s = new GameSession({ seed: 1 });
@@ -43,4 +43,9 @@ test('trails and sparks stay bounded, and a trail follows real ball positions on
   for (let i = 0; i < 100; i++) fx.sparks(0, 0, '#fff', 20, 200, 0);
   assert.equal(fx.particles.length, 360);
   assert.ok(fx.particles.every((p) => p.vx > 0 && Math.abs(Math.atan2(p.vy, p.vx)) <= 0.75));
+});
+
+test('path light keeps the sweep of a shot and drops the bounce before it', () => {
+  const bounce = [[0, 0], [10, 10], [20, 20], [30, 10], [40, 0], [50, -10]];
+  assert.deepEqual(lastSweep(bounce), [[20, 20], [30, 10], [40, 0], [50, -10]]);
 });

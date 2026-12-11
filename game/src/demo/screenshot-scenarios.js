@@ -11,9 +11,9 @@ export const SCENARIOS = {
   gate: { seed: 13, until: 757.4333 },
   // Twin Moon Multiball rising as the first ramp jackpot pays, doubled to 1,000,000.
   multiball: { seed: 11, until: 307.028 },
-  // The close camera on the last ball of a wizard run: three balls at the flippers as the Eclipse
-  // Gate constellation is restored.
-  closeup: { seed: 364, until: 576.1681 },
+  // The close camera in the Observatory finale: the left flipper has just struck a ball as a jackpot
+  // pays.
+  closeup: { seed: 364, until: 580.6514 },
   // The Phoenix Jackpot, wings full: the bird of flame over the observatory.
   phoenix: { seed: 4, until: 352.544 },
   // Candidates kept for review of the other set pieces. The Wizard one is a practice game and says so.
@@ -22,7 +22,10 @@ export const SCENARIOS = {
   wizard: { seed: 3, until: 413.718, practice: 'finale' },
   // The in-game handbook: constellations, the Meridian Gate, routes and events.
   codex: { seed: 13, until: 757.4333, codex: 2 },
-  // A demo game that won the finale: the moment the sky is restored, and its results card at the end.
-  restored: { seed: 364, until: 671.0 },
+  // Three planets struck inside half a second of Twin Moon Multiball.
+  planets: { seed: 76, until: 691.9181 },
+  // A demo game that won the finale: the five constellations drawing across the table as the sky is
+  // restored, three balls live; and its results card at the end.
+  restored: { seed: 364, until: 670.8514 },
   summary: { seed: 364, until: 2400 },
 };

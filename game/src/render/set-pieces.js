@@ -86,7 +86,7 @@ function play(layer, ctx, p, still, ...args) {
 }
 
 /** Keep the next drawing off the balls: [x, y, r] each. */
-function cutOut(ctx, holes, w, h) {
+export function cutOut(ctx, holes, w, h) {
   for (const [x, y, r] of holes) {
     ctx.beginPath();
     ctx.rect(0, 0, w, h);

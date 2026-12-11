@@ -113,7 +113,7 @@ function saturnRings(ctx, r, front, glowA) {
  * A planet bumper: a brass skirt with bolts on a dark rubber base, the planet as its cap. A hit
  * squashes the cap, lights the skirt and (for Saturn) sends a ring of light out along its orbit.
  */
-export function drawPlanetBumper(ctx, b, since, time) {
+export function drawPlanetBumper(ctx, b, since, time, blow = null) {
   const pulse = since < 0.18 ? 1 - since / 0.18 : 0;
   const r = b.r * (1 - pulse * 0.12);
   const hitCol = b.planet === 'mars' ? C.ember : b.planet === 'jupiter' ? C.solar : '#fff3c9';
@@ -121,12 +121,23 @@ export function drawPlanetBumper(ctx, b, since, time) {
   const bob = Math.sin(time * 1.7 + b.x) * 1.2;
   ctx.save();
   ctx.translate(b.x, b.y);
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath();
-  ctx.ellipse(12, 14, b.r + 8, b.r + 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  post(ctx, 0, 0, b.r + 7, 7, '#14100c', '#0b0b12');
-  ctx.translate(0, -7);
+  contactShadow(ctx, 9, 11, b.r + 20, b.r + 14, 0.7);
+  const wall = chrome(ctx, -b.r - 8, b.r + 8);
+  post(ctx, 0, 0, b.r + 8, 9, wall, '#14100c');
+  // Flutes machined into the housing, and the slotted screws that bolt its flange down.
+  ctx.strokeStyle = 'rgba(8,8,14,0.55)';
+  ctx.lineWidth = 1.4;
+  for (let i = 1; i < 9; i++) {
+    const a = (i * Math.PI) / 9;
+    const x = Math.cos(a) * (b.r + 8);
+    const y = Math.sin(a) * (b.r + 8);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - 9);
+    ctx.stroke();
+  }
+  ctx.translate(0, -9);
+  for (const a of [0.5, 2.64, 4.71]) screw(ctx, Math.cos(a) * (b.r + 6), Math.sin(a) * (b.r + 6), 2.6, a);
   ctx.lineWidth = 5;
   ctx.strokeStyle = brassGradient(ctx, -b.r, -b.r, b.r, b.r);
   ctx.beginPath();
@@ -139,14 +150,30 @@ export function drawPlanetBumper(ctx, b, since, time) {
     ctx.arc(Math.cos(a) * (b.r + 4), Math.sin(a) * (b.r + 4), 1.8, 0, Math.PI * 2);
     ctx.fill();
   }
-  if (pulse > 0) glow(ctx, 0, 0, b.r * 2.8, hitCol, pulse);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r + 5.5, Math.PI * 1.05, Math.PI * 1.55);
+  ctx.stroke();
+  // The pop ring: it rides above the skirt and is yanked down when the coil fires.
+  const drop = 6 - pulse * 5;
+  for (const [dy, width, color] of [[-drop + 2.5, 3.4, '#4a5060'], [-drop, 2.6, chrome(ctx, -b.r, b.r)]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(0, dy, b.r + 1, 0, Math.PI);
+    ctx.stroke();
+  }
+  if (pulse > 0) glow(ctx, 0, 0, b.r * 2, hitCol, pulse * 0.6);
   // The spindle and cup that carry it.
   const stem = ctx.createLinearGradient(-6, 0, 6, 0);
   stem.addColorStop(0, '#4d340f');
   stem.addColorStop(0.4, '#fff0bb');
   stem.addColorStop(1, '#4d340f');
   post(ctx, 0, 0, 6, 12, stem, stem);
-  ctx.translate(0, -13 - bob);
+  // The cradle rocks the globe away from the side it was struck, and settles.
+  const rock = blow && blow.age < 0.3 ? Math.sin((blow.age / 0.3) * Math.PI) * (1 - blow.age / 0.3) * (3 + 6 * blow.k) : 0;
+  ctx.translate(rock ? -Math.cos(blow.angle) * rock : 0, -13 - bob - (rock ? Math.sin(blow.angle) * rock * 0.5 : 0));
   if (b.planet === 'saturn') {
     // Support struts from the skirt to the rings.
     ctx.strokeStyle = C.brassLo;
@@ -194,6 +221,46 @@ export function drawPlanetBumper(ctx, b, since, time) {
   ctx.restore();
 }
 
+/** A shadow that is darkest where the piece meets the playfield and fades out from it. */
+function contactShadow(ctx, x, y, rx, ry, a) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, rx * 0.45, 0, 0, rx);
+  g.addColorStop(0, `rgba(0,0,0,${a})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Turned metal lit from the left: dark edge, hot streak, dark edge. */
+function chrome(ctx, x0, x1) {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, '#2c313d');
+  g.addColorStop(0.28, '#f4f6fb');
+  g.addColorStop(0.5, '#8d94a6');
+  g.addColorStop(0.78, '#cfd4df');
+  g.addColorStop(1, '#262a34');
+  return g;
+}
+
+/** A slotted screw head seen from above. */
+function screw(ctx, x, y, r, a) {
+  ctx.fillStyle = '#e7e9f0';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#23252e';
+  ctx.lineWidth = r * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
+  ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  ctx.stroke();
+}
+
 /** The arc the bat has just swept, from its real angular velocity; nothing while it rests. */
 function drawSwing(ctx, f, len) {
   if (Math.abs(f.omega) < 4) return;
@@ -205,7 +272,7 @@ function drawSwing(ctx, f, len) {
   const at = (a, r) => [f.px + dir * Math.cos(a) * r, f.py + Math.sin(a) * r - 9];
   ctx.save();
   ctx.lineCap = 'round';
-  for (const [r, width, alpha] of [[len, 5, 0.75], [len * 0.78, 3, 0.45], [len * 0.56, 2, 0.28]]) {
+  for (const [r, width, alpha] of [[len, 2, 0.6], [len * 0.8, 1.2, 0.35], [len * 0.62, 0.8, 0.2]]) {
     for (let i = 0; i < 8; i++) {
       ctx.strokeStyle = `rgba(255,240,205,${(alpha * (i + 1)) / 8})`;
       ctx.lineWidth = width;
@@ -243,8 +310,14 @@ export function drawFlipper(ctx, f) {
   };
   ctx.save();
   ctx.translate(-ux * 11 + Math.cos(ang) * 4, -uy * 11 - Math.sin(ang) * 4);
-  body(f.r0 + 1, f.r1 + 1, 'rgba(0,0,0,0.42)');
+  body(f.r0 + 6, f.r1 + 5, 'rgba(0,0,0,0.2)');
+  body(f.r0 + 2, f.r1 + 2, 'rgba(0,0,0,0.5)');
   ctx.restore();
+  // The base plate bolted to the playfield that the shaft turns in.
+  ctx.fillStyle = chrome(ctx, -f.r0 - 5, f.r0 + 5);
+  ctx.beginPath();
+  ctx.arc(0, 0, f.r0 + 5, 0, Math.PI * 2);
+  ctx.fill();
   // Rubber and bat, stacked from the playfield up.
   for (let h = 0; h < lift; h += 1.5) {
     ctx.save();
@@ -259,16 +332,35 @@ export function drawFlipper(ctx, f) {
   g.addColorStop(0.5, C.ivory);
   g.addColorStop(1, '#a8987a');
   body(f.r0 - 1.5, f.r1 - 1.5, g);
+  // The moulded plastic's gloss, along the side that faces the dome.
+  const side = Math.sign(ux * -Math.sin(ang) + uy * Math.cos(ang)) || 1;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(9, side * (f.r0 - 3.6));
+  ctx.lineTo(len - 6, side * (f.r1 - 2.4));
+  ctx.stroke();
   ctx.strokeStyle = brassGradient(ctx, 0, -4, 0, 4);
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(4, 0);
   ctx.lineTo(len - 8, 0);
   ctx.stroke();
-  ctx.fillStyle = brassGradient(ctx, -5, -5, 5, 5);
+  // The pivot: a collar, a domed cap and the screw that turns with the bat.
+  ctx.fillStyle = '#241606';
   ctx.beginPath();
-  ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, f.r0 - 1, 0, Math.PI * 2);
   ctx.fill();
+  const cap = ctx.createRadialGradient(-2.5, -3, 0.5, 0, 0, f.r0 - 2);
+  cap.addColorStop(0, '#fffbe8');
+  cap.addColorStop(0.45, '#e0b75c');
+  cap.addColorStop(1, '#5c3f12');
+  ctx.fillStyle = cap;
+  ctx.beginPath();
+  ctx.arc(0, 0, f.r0 - 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  screw(ctx, 0, 0, 3.2, 0.6);
   ctx.restore();
 }
 

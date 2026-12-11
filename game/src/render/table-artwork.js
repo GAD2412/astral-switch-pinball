@@ -3,7 +3,7 @@
 // playfield and the wire ramps) are painted once into offscreen canvases; the moving parts
 // (bumpers, flippers, targets, the Astral Switch turret, the Moon Cradle) are drawn each frame.
 
-import { PLUNGER, SIDE_BLOCK, SLINGS, SHOT_INSERTS, TABLE_H, TABLE_W, TOP_LANES, buildTableShapes, domePoints } from '../table/table-layout.js';
+import { PLUNGER, SIDE_BLOCK, SLINGS, SHOT_INSERTS, TABLE_H, TABLE_W, TOP_LANES, buildTableShapes, domePoints, RAMPS, RAMP_HALF_WIDTH } from '../table/table-layout.js';
 import { paintApron, paintMoon, paintOrreryBase, paintSky, paintStarChart, paintSun } from './celestial-engravings.js';
 import { paintEnamels } from './table-enamels.js';
 import { C, artRng, brassGradient, glow, makeCanvas, star, strokePath, withAlpha } from './palette.js';
@@ -76,6 +76,39 @@ function paintLanes(ctx) {
     ctx.beginPath();
     ctx.ellipse(lane.x, lane.y + 6, 13, 22, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // The steel flap at each ramp's mouth, riveted to the playfield: the ball climbs it onto the ramp.
+  for (const name of ['orrery', 'telescope']) {
+    const [[x0, y0], [x1, y1]] = RAMPS[name].line;
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.rotate(Math.atan2(x1 - x0, y0 - y1));
+    const lip = [[-RAMP_HALF_WIDTH - 3, 22], [-RAMP_HALF_WIDTH, -2], [RAMP_HALF_WIDTH, -2], [RAMP_HALF_WIDTH + 3, 22]];
+    const trace = (dy) => {
+      ctx.beginPath();
+      lip.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy)));
+      ctx.closePath();
+    };
+    trace(5);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fill();
+    trace(0);
+    const steel = ctx.createLinearGradient(0, 22, 0, -2);
+    steel.addColorStop(0, '#4a5060');
+    steel.addColorStop(0.55, '#e9ecf3');
+    steel.addColorStop(1, '#7d8497');
+    ctx.fillStyle = steel;
+    ctx.fill();
+    ctx.strokeStyle = '#1b1d26';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#20222c';
+    for (const x of [-RAMP_HALF_WIDTH + 4, RAMP_HALF_WIDTH - 4]) {
+      ctx.beginPath();
+      ctx.arc(x, 15, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   // Inlane arrows.
   ctx.fillStyle = withAlpha(C.brass, 0.35);
@@ -291,19 +324,23 @@ function paintSlings(ctx) {
     ctx.beginPath();
     ctx.arc(mx, my, 12, 0, Math.PI * 2);
     ctx.stroke();
-    // Chrome corner posts.
+    // Chrome corner pillars standing proud of the plastic, each capped and screwed down.
     for (const [px, py] of [a, b, c]) {
-      ctx.fillStyle = '#0a0a12';
+      post(ctx, px, py, 6, 3, '#0a0a12', '#15151f');
+      const side = ctx.createLinearGradient(px - 5, 0, px + 5, 0);
+      side.addColorStop(0, '#333846');
+      side.addColorStop(0.35, '#f4f6fb');
+      side.addColorStop(1, '#3a3f4e');
+      const dome = ctx.createRadialGradient(px - 1.6, py - 10, 0.4, px, py - 8, 5.5);
+      dome.addColorStop(0, '#ffffff');
+      dome.addColorStop(1, '#757c8e');
+      post(ctx, px, py - 1, 4.6, 8, side, dome);
+      ctx.strokeStyle = '#2a2d38';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(px, py, 6, 0, Math.PI * 2);
-      ctx.fill();
-      const pg = ctx.createRadialGradient(px - 1.5, py - 1.5, 0.5, px, py, 5);
-      pg.addColorStop(0, '#ffffff');
-      pg.addColorStop(1, '#7c8292');
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(px - 2, py - 7.5);
+      ctx.lineTo(px + 2, py - 10.5);
+      ctx.stroke();
     }
     ctx.restore();
   }

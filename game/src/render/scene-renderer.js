@@ -77,12 +77,12 @@ export class SceneRenderer {
     const tilted = this.camera !== 'top';
     ctx.save();
     if (close) {
-      const [x, y] = closeAim(session.machine.world.balls.filter((b) => b.active));
+      const to = closeAim(session.machine.world.balls.filter((b) => b.active), session.meridian.choosing());
       // Live play glides after the ball; a single held frame is already on it.
       const gap = time - this.lastTime;
-      this.aim = this.aim && gap > 0 && gap < 0.2 ? [this.aim[0] + (x - this.aim[0]) * Math.min(1, gap * 7), this.aim[1] + (y - this.aim[1]) * Math.min(1, gap * 7)] : [x, y];
+      this.aim = this.aim && gap > 0 && gap < 0.2 ? this.aim.map((v, i) => v + (to[i] - v) * Math.min(1, gap * 7)) : to;
       ctx.translate(CLOSE.x, CLOSE.y);
-      ctx.scale(CLOSE.zoom, CLOSE.zoom);
+      ctx.scale(this.aim[2], this.aim[2]);
       ctx.translate(-this.aim[0], -this.aim[1]);
     }
     ctx.drawImage(this.backdrops[tilted ? 'tilted' : 'top'], 0, 0, VIEW_W, VIEW_H);
@@ -103,8 +103,8 @@ export class SceneRenderer {
     const guide = shotGuide(session);
     if (!close) this.panels(ctx, tilted, () => drawStarAtlas(ctx, session, time), () => drawOrreryHud(ctx, session, time, records, guide));
     const s = effects.reduced ? 0 : effects.shake;
-    const ox = s ? (Math.random() - 0.5) * s : 0;
-    const oy = s ? (Math.random() - 0.5) * s : 0;
+    const ox = s ? (effects.rand() - 0.5) * s : 0;
+    const oy = s ? (effects.rand() - 0.5) * s : 0;
     if (tilted) {
       const art = close ? this.closeLayers() : null;
       const target = art?.flat ?? this.flat;
@@ -247,7 +247,7 @@ export class SceneRenderer {
     effects.resonance.drawFloor(ctx, p);
     drawSlingRubbers(ctx, (id) => m.sinceStruck(id));
     effects.drawUnder(ctx);
-    for (const b of BUMPERS) drawPlanetBumper(ctx, b, m.sinceStruck(b.id), time);
+    for (const b of BUMPERS) drawPlanetBumper(ctx, b, m.sinceStruck(b.id), time, effects.struck.get(b.id));
 
     const floorBalls = m.world.balls.filter((b) => b.active && b.layer !== LAYER_RAMP);
     const rampBalls = m.world.balls.filter((b) => b.active && b.layer === LAYER_RAMP);
@@ -291,8 +291,8 @@ export class SceneRenderer {
     if (mb) drawHeldBall(ctx, mb.x, mb.y, mb.r, C.parchment, time);
     ctx.drawImage(art.glass, 0, 0, TABLE_W, TABLE_H);
     effects.drawBeams(ctx);
-    effects.drawOver(ctx);
-    effects.drawFloats(ctx);
+    effects.drawOver(ctx, m.world.balls);
+    effects.drawFloats(ctx, m.world.balls);
     if (prompts) {
       drawSurgeStatus(ctx, session);
       drawMeridianChoice(ctx, session, time, still);
@@ -317,7 +317,9 @@ function drawCloseHud(ctx, session, guide) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#fff3c9';
-    ctx.font = font(26, '700');
+    // A long goal title shrinks to stay inside its card.
+    let size = 26;
+    for (ctx.font = font(size, '700'); size > 16 && ctx.measureText?.(top)?.width + top.length > w - 24; ) ctx.font = font(--size, '700');
     spacedText(ctx, top, x + w / 2, 42, 1);
     ctx.fillStyle = C.parchment;
     ctx.font = font(12, '700');

@@ -2,6 +2,8 @@
 
 import { LAYER_RAMP } from '../physics/physics-world.js';
 import { Resonance } from './celestial-resonance.js';
+import { Impacts, drawPathLight } from './impact-effects.js';
+import { cutOut } from './set-pieces.js';
 import { C, font, glow, spacedText, withAlpha } from './palette.js';
 
 /** Hard caps: effects stay bounded however many events pile up. */
@@ -18,6 +20,32 @@ export function breakdown({ v, base, mult = 1, combo = 0 }) {
   return `${n(base)}${mult === 1 ? '' : ` × ${+mult.toFixed(2)}`}${combo ? ` + ${n(combo)} COMBO` : ''}`;
 }
 
+/** A hairline rule that dies to a point at each end. */
+function needle(ctx, x, y, len, width, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - len / 2, y);
+  ctx.lineTo(x, y - width / 2);
+  ctx.lineTo(x + len / 2, y);
+  ctx.lineTo(x, y + width / 2);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Whether a, b, c carry on along one curve; a bounce or a teleport is a corner. */
+function carriesOn(a, b, c) {
+  const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+  const d = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  return d < 1 || (ux * vx + uy * vy) / d > 0.82;
+}
+
+/** The unbroken sweep that ends a path: what one shot drew, without the bounces before it. */
+export function lastSweep(points) {
+  let i = points.length - 1;
+  while (i > 1 && carriesOn(points[i - 2], points[i - 1], points[i]) && Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]) <= 70) i--;
+  return points.slice(Math.max(0, i - 1));
+}
+
 export class Effects {
   constructor({ reducedMotion = false } = {}) {
     this.reduced = reducedMotion;
@@ -26,7 +54,12 @@ export class Effects {
     this.floats = [];
     this.beams = [];
     this.flares = [];
-    this.bursts = [];
+    this.impacts = new Impacts();
+    /** Bumper id to the side and weight of its last blow, for the pedestal's own recoil. */
+    this.struck = new Map();
+    /** Where each ball has been over the last second and a half: the only paths light follows. */
+    this.history = new Map();
+    this.wakes = [];
     /** Shot id to seconds since it was made, so its tag can flash. */
     this.made = new Map();
     /** Presentation randomness only; tools swap in a seeded source so a replay's frames repeat. */
@@ -38,14 +71,14 @@ export class Effects {
     this.resonance = new Resonance({ reducedMotion });
   }
 
-  sparks(x, y, color, n = 12, speed = 220, dir = null) {
+  sparks(x, y, color, n = 12, speed = 220, dir = null, gravity = 0) {
     if (this.reduced) n = Math.ceil(n / 4);
     n = Math.min(n, MAX_PARTICLES - this.particles.length);
     for (let i = 0; i < n; i++) {
       // With a direction (the way the struck ball left), the sparks fly that way in a cone.
       const a = dir === null ? this.rand() * Math.PI * 2 : dir + (this.rand() - 0.5) * 1.5;
       const s = speed * (0.4 + this.rand() * 0.8);
-      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + this.rand() * 0.35, age: 0, color, size: 1.2 + this.rand() * 1.8 });
+      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.18 + this.rand() * 0.3, age: 0, color, size: 1.4 + this.rand() * 2, gravity });
     }
   }
 
@@ -60,15 +93,31 @@ export class Effects {
     this.rings.push({ x, y, color, radius, life, age: 0 });
   }
 
-  /** The spiked star of a hard contact, thrown the way the ball left. */
-  burst(x, y, color, size = 26, dir = null) {
+  /** One contact mark of the given material (see impact-effects.js). */
+  impact(kind, mark, delay = 0) {
+    this.impacts.add(kind, mark, delay);
+  }
+
+  /**
+   * Light the path of the ball now nearest (x, y): behind it as it travels, or, with `back`, the
+   * stretch it has just completed.
+   */
+  follow(x, y, color, { life = 1.4, rails = 0, back = false } = {}) {
     if (this.reduced) return;
-    if (this.bursts.length >= 10) this.bursts.shift();
-    const spikes = Array.from({ length: 9 }, (_, i) => {
-      const a = dir === null ? (i / 9) * Math.PI * 2 + this.rand() * 0.4 : dir + (i / 8 - 0.5) * 2.6;
-      return [Math.cos(a), Math.sin(a), 0.55 + this.rand() * 0.45];
-    });
-    this.bursts.push({ x, y, color, size, spikes, age: 0, life: 0.16 });
+    let best = null;
+    let near = 90;
+    for (const [id, h] of this.history) {
+      const [px, py] = h[h.length - 1];
+      const d = Math.hypot(px - x, py - y);
+      if (d < near) {
+        near = d;
+        best = id;
+      }
+    }
+    if (best === null) return;
+    if (this.wakes.length >= 6) this.wakes.shift();
+    const past = this.history.get(best);
+    this.wakes.push({ id: best, color, life, rails, age: 0, points: back ? lastSweep(past.slice(-70)) : past.slice(-2), live: !back, up: false });
   }
 
   /** A short score or word rising from where it was earned. */
@@ -108,6 +157,7 @@ export class Effects {
       p.y += p.vy * dt;
       p.vx *= 1 - 2.5 * dt;
       p.vy *= 1 - 2.5 * dt;
+      p.vy += (p.gravity ?? 0) * dt;
     }
     this.particles = this.particles.filter((p) => p.age < p.life);
     for (const r of this.rings) r.age += dt;
@@ -118,8 +168,8 @@ export class Effects {
       if (age > 1) this.made.delete(id);
       else this.made.set(id, age + dt);
     }
-    for (const b of this.bursts) b.age += dt;
-    this.bursts = this.bursts.filter((b) => b.age < b.life);
+    this.impacts.update(dt);
+    for (const h of this.struck.values()) h.age += dt;
     for (const f of this.flares) f.age += dt;
     this.flares = this.flares.filter((f) => f.age < f.life);
     for (const b of this.beams) b.age += dt;
@@ -133,8 +183,30 @@ export class Effects {
       t.push([b.x, b.y]);
       if (t.length > TRAIL_SAMPLES) t.shift();
       this.trails.set(b.id, t);
+      const h = this.history.get(b.id) ?? [];
+      h.push([b.x, b.y, b.layer]);
+      if (h.length > 90) h.shift();
+      this.history.set(b.id, h);
     }
     for (const id of this.trails.keys()) if (!live.has(id)) this.trails.delete(id);
+    for (const id of this.history.keys()) if (!live.has(id)) this.history.delete(id);
+    for (const w of this.wakes) {
+      w.age += dt;
+      const h = this.history.get(w.id);
+      // A wake grows only while the shot lasts: it ends at the first bounce, and a ramp's with the ramp.
+      if (w.live && h && w.age < w.life * 0.65) {
+        const at = h[h.length - 1];
+        const n = w.points.length;
+        const raised = at[2] === LAYER_RAMP;
+        w.up ||= raised;
+        if ((n > 1 && !carriesOn(w.points[n - 2], w.points[n - 1], at)) || (w.rails && w.up && !raised)) w.live = false;
+        else {
+          w.points.push(at);
+          if (n >= 60) w.points.shift();
+        }
+      }
+    }
+    this.wakes = this.wakes.filter((w) => w.age < w.life);
   }
 
   drawUnder(ctx) {
@@ -149,9 +221,9 @@ export class Effects {
     for (const r of this.rings) {
       const k = r.age / r.life;
       ctx.strokeStyle = withAlpha(r.color, (1 - k) * 0.9);
-      ctx.lineWidth = 3 * (1 - k) + 0.5;
+      ctx.lineWidth = 1.6 * (1 - k) + 0.4;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.radius * (0.3 + k), 0, Math.PI * 2);
+      ctx.arc(r.x, r.y, r.radius * (0.3 + (1 - (1 - k) ** 3)), 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -179,72 +251,83 @@ export class Effects {
     }
   }
 
-  drawFloats(ctx) {
+  /** Nothing drawn after the balls may cover one. */
+  clear(ctx, balls, reach) {
+    cutOut(ctx, balls.filter((b) => b.active !== false).map((b) => [b.x, b.y, b.r * reach]), 600, 1000);
+  }
+
+  drawFloats(ctx, balls = []) {
     for (const f of this.floats) {
       const k = f.age / f.life;
       ctx.save();
-      ctx.globalAlpha = Math.min(1, (1 - k) * 2);
-      ctx.fillStyle = f.color;
-      ctx.strokeStyle = 'rgba(6,4,16,0.85)';
-      ctx.lineWidth = 3;
-      ctx.font = font(Math.round((f.big ? 25 : 17) * (1 + Math.max(0, 0.14 - f.age) * 3.2)), '700');
-      let y = f.y - k * 26;
+      this.clear(ctx, balls, 1.2);
+      ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+      // A quick overshoot as it lands, then a slow rise.
+      const pop = this.reduced ? 1 : 1 + 0.45 * Math.max(0, 1 - f.age / 0.12) - 0.08 * Math.max(0, 1 - Math.abs(f.age - 0.17) / 0.05);
+      let y = f.y - (1 - (1 - k) ** 2) * 28;
       // Keep labels off the shot inserts in front of the Orrery: they read above that band.
       if (f.x > 160 && f.x < 380 && y > 340 && y < 520) y = 340 - (f.big ? 10 : 0);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
       ctx.textAlign = 'center';
+      ctx.font = font(f.big ? 25 : 19, '700');
       // Every label stays on the table, however near the rail it was earned.
-      const w = Math.max(ctx.measureText(f.text).width, (f.sub?.length ?? 0) * 8) + 18;
+      const w = Math.max(ctx.measureText(f.text).width, (f.sub?.length ?? 0) * 8) + 24;
       f.x = Math.min(548 - w / 2, Math.max(12 + w / 2, f.x));
+      ctx.translate(f.x, y);
+      ctx.scale(pop, pop);
       if (f.big) {
-        ctx.fillStyle = 'rgba(6,4,16,0.72)';
-        ctx.beginPath();
-        ctx.roundRect(f.x - w / 2, y - 23, w, f.sub ? 50 : 32, 6);
-        ctx.fill();
-        ctx.strokeStyle = f.color;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(6,4,16,0.85)';
-        ctx.lineWidth = 3;
-        ctx.fillStyle = f.color;
+        // A dark lens behind the words between two brass-fine rules, in the award's colour.
+        const h = f.sub ? 50 : 32;
+        const back = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+        back.addColorStop(0, 'rgba(6,4,16,0)');
+        back.addColorStop(0.18, 'rgba(6,4,16,0.86)');
+        back.addColorStop(0.82, 'rgba(6,4,16,0.86)');
+        back.addColorStop(1, 'rgba(6,4,16,0)');
+        ctx.fillStyle = back;
+        ctx.fillRect(-w / 2, -23, w, h);
+        needle(ctx, 0, -23, w, 2.2, f.color);
+        needle(ctx, 0, h - 23, w, 2.2, f.color);
       }
-      ctx.strokeText(f.text, f.x, y);
-      ctx.fillText(f.text, f.x, y);
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(6,4,16,0.92)';
+      ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, 0, 0);
       if (f.sub) {
         ctx.font = font(13, '700');
-        ctx.strokeText(f.sub, f.x, y + 19);
+        ctx.strokeText(f.sub, 0, 19);
         ctx.fillStyle = '#fff8e6';
-        ctx.fillText(f.sub, f.x, y + 19);
+        ctx.fillText(f.sub, 0, 19);
       }
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
       ctx.restore();
     }
   }
 
-  drawOver(ctx) {
+  drawOver(ctx, balls = []) {
     ctx.save();
-    ctx.lineCap = 'round';
-    for (const b of this.bursts) {
-      const k = b.age / b.life;
-      for (const [cx, cy, len] of b.spikes) {
-        const r0 = 9 + b.size * 0.7 * k;
-        const r1 = 9 + b.size * len * (0.6 + k);
-        ctx.strokeStyle = withAlpha(b.color, 1 - k);
-        ctx.lineWidth = 3.2 * (1 - k) + 0.6;
-        ctx.beginPath();
-        ctx.moveTo(b.x + cx * r0, b.y + cy * r0);
-        ctx.lineTo(b.x + cx * r1, b.y + cy * r1);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
+    this.clear(ctx, balls, 1.15);
+    for (const w of this.wakes) drawPathLight(ctx, w.points, w.color, Math.min(1, 2.4 * (1 - w.age / w.life)), w.rails);
+    this.impacts.draw(ctx);
+    // Sparks are streaks: a point at the tail, the width at the head, along the way they fly.
+    ctx.globalCompositeOperation = 'lighter';
     for (const p of this.particles) {
       const k = 1 - p.age / p.life;
-      ctx.fillStyle = withAlpha(p.color, k);
+      const v = Math.hypot(p.vx, p.vy) || 1;
+      const len = Math.min(18, 3 + v * 0.045);
+      const [ux, uy] = [p.vx / v, p.vy / v];
+      const half = (p.size * k) / 2 + 0.25;
+      ctx.fillStyle = withAlpha(p.color, Math.min(1, k * 1.5));
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * k + 0.3, 0, Math.PI * 2);
+      ctx.moveTo(p.x - ux * len, p.y - uy * len);
+      ctx.lineTo(p.x - uy * half, p.y + ux * half);
+      ctx.lineTo(p.x + ux * half, p.y + uy * half);
+      ctx.lineTo(p.x + uy * half, p.y - ux * half);
+      ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
   }
 
   /** The tint a ball's trail and locator ring share; none while one ball is in play. */
@@ -253,85 +336,107 @@ export class Effects {
   }
 
   /**
-   * A tapered streak along where the ball really was, longer and brighter the faster it moves; it
-   * ends under the ball, never over it.
+   * A narrow tapered streak along where the ball really was: nothing for a slow ball, longer and
+   * brighter with speed, and it ends under the ball, never over it.
    */
   drawTrail(ctx, ball) {
     const all = this.trails.get(ball.id);
     if (!all || all.length < 3 || this.reduced) return;
     const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed < 160) return;
-    const t = all.slice(-Math.min(all.length, Math.max(4, Math.round(speed / 80))));
-    const a = Math.min(0.9, 0.2 + (speed - 160) / 900);
+    if (speed < 360) return;
+    let t = all.slice(-Math.min(all.length, Math.max(4, Math.round(speed / 130))));
+    // The streak starts again at every bounce and jump: it never folds back or bridges one.
+    t = lastSweep(t);
+    if (t.length < 2) return;
+    const a = Math.min(0.95, 0.35 + (speed - 360) / 1400);
     const color = this.tintOf(ball) ?? TRAIL_TINTS[0];
     ctx.save();
-    ctx.lineCap = 'round';
-    for (const [tint, width, strength] of [[color, 1.9, 1], ['#ffffff', 0.5, 0.9]]) {
-      for (let i = 1; i < t.length; i++) {
-        const [x0, y0] = t[i - 1];
-        const [x1, y1] = t[i];
-        // A jump (kickout, turret) is not a path the ball travelled.
-        if (Math.hypot(x1 - x0, y1 - y0) > 70) continue;
-        const k = i / (t.length - 1);
-        ctx.strokeStyle = withAlpha(tint, a * strength * k * k);
-        ctx.lineWidth = ball.r * width * k;
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [tint, half, strength] of [[color, ball.r * 0.72, 0.6], ['#ffffff', ball.r * 0.18, 0.95]]) {
+      const [x0, y0] = t[0];
+      const [x1, y1] = t[t.length - 1];
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, withAlpha(tint, 0));
+      g.addColorStop(1, withAlpha(tint, a * strength));
+      ctx.fillStyle = g;
+      // One filled ribbon, from a point at the oldest sample to its full width at the ball.
+      const left = [];
+      const right = [];
+      for (let i = 0; i < t.length; i++) {
+        const [px, py] = t[i];
+        const [qx, qy] = t[Math.min(t.length - 1, i + 1)];
+        const [ox, oy] = t[Math.max(0, i - 1)];
+        const d = Math.hypot(qx - ox, qy - oy) || 1;
+        const w = half * (i / (t.length - 1));
+        const nx = (-(qy - oy) / d) * w;
+        const ny = ((qx - ox) / d) * w;
+        left.push([px + nx, py + ny]);
+        right.push([px - nx, py - ny]);
       }
+      ctx.beginPath();
+      for (const [px, py] of [...left, ...right.reverse()]) ctx.lineTo(px, py);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }
 }
 
-/** A chrome ball: dark environment band, sky reflection, a hard specular highlight and a shadow. */
+/**
+ * A polished steel ball: a cool sky in the upper half, the dark horizon of the room mirrored across
+ * its middle, warm light off the playfield below, and one hard highlight from the lamp.
+ */
 export function drawBall(ctx, b, tint = null, ring = null) {
   const raised = b.layer === LAYER_RAMP;
-  const r = b.r;
-  const sh = raised ? 9 : 4;
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  const { x, y, r } = b;
+  const oval = (cx, cy, rx, ry, fill, turn = 0) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, turn, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // A soft cast shadow, and a dark kiss where the ball meets the surface it rolls on.
+  const sh = raised ? 9 : 5;
+  oval(x + sh, y + sh * 1.25, r * 1.05, r * 0.82, 'rgba(0,0,0,0.34)');
+  if (!raised) oval(x + 2, y + r * 0.78, r * 0.72, r * 0.34, 'rgba(0,0,0,0.5)');
+  // A close, quiet lift off the dark star map; a locator ring only where one is asked for.
+  const halo = ctx.createRadialGradient(x, y, r, x, y, r * 1.75);
+  halo.addColorStop(0, 'rgba(215,232,255,0.42)');
+  halo.addColorStop(1, 'rgba(215,232,255,0)');
+  oval(x, y, r * 1.75, r * 1.75, halo);
+  oval(x, y, r + 1.1, r + 1.1, 'rgba(6,6,14,0.92)');
+  const body = ctx.createLinearGradient(x - r * 0.2, y - r, x + r * 0.2, y + r);
+  body.addColorStop(0, '#eef5ff');
+  body.addColorStop(0.34, '#ffffff');
+  body.addColorStop(0.52, '#d4def2');
+  body.addColorStop(0.62, '#59657f');
+  body.addColorStop(0.72, '#96a0b8');
+  body.addColorStop(0.86, '#fff0d6');
+  body.addColorStop(1, '#b49c80');
+  oval(x, y, r, r, body);
+  // Curvature: the edge falls away into shade all round.
+  const edge = ctx.createRadialGradient(x - r * 0.18, y - r * 0.25, r * 0.45, x, y, r);
+  edge.addColorStop(0, 'rgba(10,12,28,0)');
+  edge.addColorStop(0.78, 'rgba(10,12,28,0.08)');
+  edge.addColorStop(1, 'rgba(10,12,28,0.48)');
+  oval(x, y, r, r, edge);
+  // The playfield's own colour, mirrored low on the steel.
+  oval(x + r * 0.08, y + r * 0.6, r * 0.62, r * 0.22, withAlpha(tint ?? C.solar, tint ? 0.75 : 0.3));
+  oval(x - r * 0.36, y - r * 0.44, r * 0.26, r * 0.17, '#ffffff', -0.6);
+  oval(x + r * 0.42, y - r * 0.1, r * 0.09, r * 0.2, 'rgba(255,255,255,0.75)', -0.35);
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = 'rgba(235,244,255,0.85)';
   ctx.beginPath();
-  ctx.ellipse(b.x + sh, b.y + sh * 1.3, r * 0.95, r * 0.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // A faint halo so the ball always reads against the dark star map.
-  const halo = ctx.createRadialGradient(b.x, b.y, r * 0.8, b.x, b.y, r * 2);
-  halo.addColorStop(0, 'rgba(220,235,255,0.45)');
-  halo.addColorStop(1, 'rgba(220,235,255,0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(b.x, b.y, r * 2, 0, Math.PI * 2);
-  ctx.fill();
-  // A thin dark rim at the true radius keeps the chrome readable over bright inserts.
-  ctx.strokeStyle = 'rgba(8,8,16,0.9)';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(b.x, b.y, r + 1, 0, Math.PI * 2);
+  ctx.arc(x, y, r - 0.5, Math.PI * 1.08, Math.PI * 1.72);
   ctx.stroke();
-  ctx.strokeStyle = ring ?? 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = ring ? 2.2 : 1.2;
-  ctx.beginPath();
-  ctx.arc(b.x, b.y, r + (ring ? 3.6 : 2.6), 0, Math.PI * 2);
-  ctx.stroke();
-  const g = ctx.createRadialGradient(b.x - r * 0.35, b.y - r * 0.45, r * 0.1, b.x, b.y, r);
-  g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.3, '#f2f5fb');
-  g.addColorStop(0.62, '#b4bdcf');
-  g.addColorStop(0.86, '#5d667c');
-  g.addColorStop(1, '#2a3040');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
-  ctx.fill();
-  // Reflected playfield light (warm from below, star-blue from above).
-  ctx.fillStyle = withAlpha(tint ?? C.solar, 0.28);
-  ctx.beginPath();
-  ctx.ellipse(b.x + r * 0.1, b.y + r * 0.55, r * 0.7, r * 0.28, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.beginPath();
-  ctx.ellipse(b.x - r * 0.38, b.y - r * 0.42, r * 0.22, r * 0.14, -0.6, 0, Math.PI * 2);
-  ctx.fill();
+  if (ring || tint) {
+    // In multiball each ball carries its colour as an arc under its belly, not a circle round it.
+    ctx.strokeStyle = ring ?? tint;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 2.2, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+  }
 }
 
 export function drawHeldBall(ctx, x, y, r, color, time) {

@@ -203,7 +203,7 @@ export class PhysicsWorld {
         if (!c) continue;
         const sv = f.surfaceVelocity(c.cx, c.cy);
         const hit = this.resolve(ball, c, sv.vx, sv.vy, 0.42, 0.22, 0, 0);
-        if (report && hit > 60) this.events.push({ type: 'flipperHit', id: f.id, ball, speed: hit, t: c.t });
+        if (report && hit > 60) this.events.push({ type: 'flipperHit', id: f.id, ball, speed: hit, t: c.t, nx: c.nx, ny: c.ny });
       }
     }
   }

@@ -221,7 +221,7 @@ export class GameSession {
         this.onHit(e);
         break;
       case 'flipperHit':
-        this.cue('flipperHit', { speed: e.speed, x: e.ball.x, y: e.ball.y, vx: e.ball.vx, vy: e.ball.vy, side: e.id === 'flipperL' ? 'left' : 'right' });
+        this.cue('flipperHit', { speed: e.speed, x: e.ball.x, y: e.ball.y, vx: e.ball.vx, vy: e.ball.vy, nx: e.nx, ny: e.ny, side: e.id === 'flipperL' ? 'left' : 'right' });
         break;
       case 'rail':
         this.cue('rail', { speed: e.speed, layer: e.layer });
@@ -275,13 +275,13 @@ export class GameSession {
       this.bumperHits += 1;
       const pays = this.bumperHits <= 40;
       const v = this.add(pays ? SCORE.bumper : 10, this.radiantFactor());
-      this.cue('bumper', { id: e.id, speed: e.speed, v, x: e.ball.x, y: e.ball.y });
+      this.cue('bumper', { id: e.id, speed: e.speed, v, x: e.ball.x, y: e.ball.y, nx: e.nx, ny: e.ny });
       return;
     }
     if (e.kind === 'sling') {
       if (!e.kicked) return;
       this.add(SCORE.sling);
-      this.cue('sling', { id: e.id, x: e.ball.x, y: e.ball.y, vx: e.ball.vx, vy: e.ball.vy });
+      this.cue('sling', { id: e.id, x: e.ball.x, y: e.ball.y, vx: e.ball.vx, vy: e.ball.vy, speed: e.speed, nx: e.nx, ny: e.ny });
       return;
     }
     if (e.kind === 'drop') {
@@ -290,14 +290,14 @@ export class GameSession {
       wall.enabled = false;
       this.stats.targets += 1;
       this.add(SCORE.drop);
-      this.cue('drop', { id: e.id, x: e.ball.x, y: e.ball.y });
+      this.cue('drop', { id: e.id, x: e.ball.x, y: e.ball.y, speed: e.speed, nx: e.nx, ny: e.ny });
       if (m.dropsDown() === m.drops.length) this.onCometBank();
       return;
     }
     if (e.kind === 'standup') {
       if (e.speed < 90) return;
       this.stats.targets += 1;
-      this.cue('standup', { id: e.id, x: e.ball.x, y: e.ball.y, speed: e.speed });
+      this.cue('standup', { id: e.id, x: e.ball.x, y: e.ball.y, speed: e.speed, nx: e.nx, ny: e.ny });
       if (e.id === 'alignBack' || e.id === 'alignFwd') {
         if (this.finale && this.finale.phase !== 'align') {
           this.add(SCORE.compassWrong);
@@ -373,6 +373,7 @@ export class GameSession {
       this.cue('spinner', { spins });
       return;
     }
+    if ((e.id === 'leftOrbitLane' || e.id === 'rightOrbitLane') && e.dir === 1) this.cue('orbit', { x: e.ball.x, y: e.ball.y, side: e.id === 'leftOrbitLane' ? 'left' : 'right' });
     if ((e.id === 'leftOrbitLane' || e.id === 'rightOrbitLane') && e.dir === 1) this.onMajorShot('orbit', e.id === 'leftOrbitLane' ? 'leftOrbit' : 'rightOrbit');
     if ((e.id === 'outlaneL' || e.id === 'outlaneR') && e.dir === 1) this.cue('outlane');
     if (e.id === 'kickback' && e.dir === 1) this.fireKickback(e.ball);
