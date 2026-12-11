@@ -7,6 +7,16 @@ import { C, font, glow, spacedText, withAlpha } from './palette.js';
 /** Hard caps: effects stay bounded however many events pile up. */
 const MAX_PARTICLES = 360;
 const MAX_RINGS = 40;
+/** One trail tint a ball, so multiball paths stay apart. */
+const TRAIL_TINTS = ['#cfe3ff', '#ffd9a0', '#a8f0e0', '#e3c9ff'];
+const TRAIL_SAMPLES = 10;
+
+/** How an award was made up, from the scoring cue's own numbers; '' when it is just the base value. */
+export function breakdown({ v, base, mult = 1, combo = 0 }) {
+  if (!v || !base || (mult <= 1 && !combo)) return '';
+  const n = (x) => Math.round(x).toLocaleString('en-US');
+  return `${n(base)}${mult === 1 ? '' : ` × ${+mult.toFixed(2)}`}${combo ? ` + ${n(combo)} COMBO` : ''}`;
+}
 
 export class Effects {
   constructor({ reducedMotion = false } = {}) {
@@ -25,11 +35,12 @@ export class Effects {
     this.resonance = new Resonance({ reducedMotion });
   }
 
-  sparks(x, y, color, n = 12, speed = 220) {
+  sparks(x, y, color, n = 12, speed = 220, dir = null) {
     if (this.reduced) n = Math.ceil(n / 4);
     n = Math.min(n, MAX_PARTICLES - this.particles.length);
     for (let i = 0; i < n; i++) {
-      const a = this.rand() * Math.PI * 2;
+      // With a direction (the way the struck ball left), the sparks fly that way in a cone.
+      const a = dir === null ? this.rand() * Math.PI * 2 : dir + (this.rand() - 0.5) * 1.5;
       const s = speed * (0.4 + this.rand() * 0.8);
       this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + this.rand() * 0.35, age: 0, color, size: 1.2 + this.rand() * 1.8 });
     }
@@ -47,13 +58,13 @@ export class Effects {
   }
 
   /** A short score or word rising from where it was earned. */
-  float(x, y, text, color, big = false) {
+  float(x, y, text, color, big = false, sub = '') {
     // Small popups never push out a big one: drop the oldest small float first.
     if (this.floats.length > 6) {
       const i = this.floats.findIndex((f) => !f.big);
       this.floats.splice(i < 0 ? 0 : i, 1);
     }
-    this.floats.push({ x, y, text, color, big, age: 0, life: big ? 1.4 : 1 });
+    this.floats.push({ x, y, text, color, big, sub, age: 0, life: big ? 1.9 : 1.35 });
   }
 
   /** Lines of light between points (the Syzygy alignment, a jackpot's route). */
@@ -100,7 +111,7 @@ export class Effects {
       if (!b.active) continue;
       const t = this.trails.get(b.id) ?? [];
       t.push([b.x, b.y]);
-      if (t.length > 9) t.shift();
+      if (t.length > TRAIL_SAMPLES) t.shift();
       this.trails.set(b.id, t);
     }
     for (const id of this.trails.keys()) if (!live.has(id)) this.trails.delete(id);
@@ -156,23 +167,30 @@ export class Effects {
       ctx.fillStyle = f.color;
       ctx.strokeStyle = 'rgba(6,4,16,0.85)';
       ctx.lineWidth = 3;
-      ctx.font = font(Math.round((f.big ? 16 : 12) * (1 + Math.max(0, 0.14 - f.age) * 3.2)), '700');
+      ctx.font = font(Math.round((f.big ? 21 : 15) * (1 + Math.max(0, 0.14 - f.age) * 3.2)), '700');
       let y = f.y - k * 26;
       // Keep labels off the shot inserts in front of the Orrery: they read above that band.
       if (f.x > 160 && f.x < 380 && y > 405 && y < 520) y = 405 - (f.big ? 6 : 0);
       if ('letterSpacing' in ctx) ctx.letterSpacing = '1px';
       ctx.textAlign = 'center';
+      // Every label stays on the table, however near the rail it was earned.
+      const w = Math.max(ctx.measureText(f.text).width, (f.sub?.length ?? 0) * 8) + 18;
+      f.x = Math.min(548 - w / 2, Math.max(12 + w / 2, f.x));
       if (f.big) {
-        const w = ctx.measureText(f.text).width + 18;
         ctx.fillStyle = 'rgba(6,4,16,0.72)';
         ctx.beginPath();
-        ctx.roundRect(Math.min(548 - w / 2, Math.max(12 + w / 2, f.x)) - w / 2, y - 17, w, 24, 6);
+        ctx.roundRect(f.x - w / 2, y - 21, w, f.sub ? 48 : 30, 6);
         ctx.fill();
         ctx.fillStyle = f.color;
-        f.x = Math.min(548 - w / 2, Math.max(12 + w / 2, f.x));
       }
       ctx.strokeText(f.text, f.x, y);
       ctx.fillText(f.text, f.x, y);
+      if (f.sub) {
+        ctx.font = font(13, '700');
+        ctx.strokeText(f.sub, f.x, y + 19);
+        ctx.fillStyle = '#fff8e6';
+        ctx.fillText(f.sub, f.x, y + 19);
+      }
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
       ctx.restore();
     }
@@ -188,19 +206,30 @@ export class Effects {
     }
   }
 
+  /** A tapered streak along where the ball really was; it ends under the ball, never over it. */
   drawTrail(ctx, ball) {
     const t = this.trails.get(ball.id);
-    if (!t || t.length < 3) return;
+    if (!t || t.length < 3 || this.reduced) return;
     const speed = Math.hypot(ball.vx, ball.vy);
-    if (speed < 500 || this.reduced) return;
-    const a = Math.min(0.3, (speed - 500) / 4000);
-    for (let i = 0; i < t.length - 1; i++) {
-      const k = i / t.length;
-      ctx.fillStyle = withAlpha('#cfe3ff', a * k);
+    if (speed < 200) return;
+    const a = Math.min(0.8, (speed - 200) / 900);
+    const color = TRAIL_TINTS[this.trails.size > 1 ? [...this.trails.keys()].indexOf(ball.id) % TRAIL_TINTS.length : 0];
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 1; i < t.length; i++) {
+      const [x0, y0] = t[i - 1];
+      const [x1, y1] = t[i];
+      // A jump (kickout, turret) is not a path the ball travelled.
+      if (Math.hypot(x1 - x0, y1 - y0) > 70) continue;
+      const k = i / (t.length - 1);
+      ctx.strokeStyle = withAlpha(color, a * k * k);
+      ctx.lineWidth = ball.r * 1.7 * k;
       ctx.beginPath();
-      ctx.arc(t[i][0], t[i][1], ball.r * (0.5 + 0.5 * k), 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
     }
+    ctx.restore();
   }
 }
 

@@ -59,12 +59,13 @@ export const multiballRules = {
   jackpot(where) {
     // The same jackpot shot repeated inside REPEAT_WINDOW pays half: no farming the cradle.
     const twin = this.progress.restored('twinMoons') ? 2 : 1;
-    const v = this.add(SCORE.jackpot, cappedMultiplier(this.radiantFactor(), twin, this.repeatFactor(`jackpot-${where}`)), 'jackpots');
+    const mult = cappedMultiplier(this.radiantFactor(), twin, this.repeatFactor(`jackpot-${where}`));
+    const v = this.add(SCORE.jackpot, mult, 'jackpots');
     const p = this.progress;
     if (!p.has('twinMoons', 'jackpot1')) this.light('twinMoons', 'jackpot1');
     else if (!p.has('twinMoons', 'jackpot2')) this.light('twinMoons', 'jackpot2');
     this.say('JACKPOT', fmt(v), '#e2f3ff', true);
-    this.cue('jackpot', { where, v });
+    this.cue('jackpot', { where, v, base: SCORE.jackpot, mult });
     this.tally.jackpots += 1;
   },
 };

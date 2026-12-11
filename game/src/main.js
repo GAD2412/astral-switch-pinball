@@ -9,7 +9,7 @@ import { drawGameOver, drawPause, drawTitle } from './render/title-and-curtain-s
 import { RecordsStore } from './rules/records-store.js';
 import { BUMPERS, DROP_TARGETS, KICKBACK, MERIDIAN, ORRERY_INSERT, PLUNGER, RAMPS, SHOT_INSERTS, SWITCH } from './table/table-layout.js';
 import { PHYSICS } from './physics/physics-world.js';
-import { Effects } from './render/ball-and-effects.js';
+import { Effects, breakdown } from './render/ball-and-effects.js';
 import { MAJOR } from './render/celestial-resonance.js';
 import { C } from './render/palette.js';
 import { KeyboardControls } from './input/keyboard-controls.js';
@@ -95,7 +95,7 @@ function present(cues, withSound = true) {
           // Level 1 of the hierarchy: local only, scaled by the real impact speed, one identity per planet.
           const k = Math.min(1, (c.speed ?? 400) / 900);
           const look = PLANET_HIT[b.planet];
-          effects.sparks(b.x, b.y, look.spark, Math.round(6 + 12 * k), 180 + 240 * k);
+          effects.sparks(b.x, b.y, look.spark, Math.round(6 + 12 * k), 180 + 240 * k, Math.atan2(c.y - b.y, c.x - b.x));
           effects.flare(b.x, b.y, look.ring, b.r + 40 + 34 * k, 0.2);
           effects.ring(b.x, b.y, look.ring, b.r + 14 + 18 * k, 0.3);
           if (k > 0.6) effects.bang(1.4 * k);
@@ -117,7 +117,8 @@ function present(cues, withSound = true) {
             effects.beam([RAMPS.telescope.apex, exit], C.teal, 0.6);
           }
           const name = c.insert === 'leftOrbit' || c.insert === 'rightOrbit' ? 'ORBIT' : c.insert.toUpperCase();
-          if (!hero) effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2);
+          const how = breakdown(c);
+          if (!hero) effects.float(ins.x, ins.y - 34, lv ? `COMBO ×${lv + 1}  +${fmt(c.v)}` : `${name}  +${fmt(c.v ?? 0)}`, lv ? '#fff3d6' : C.parchment, lv >= 2 || !!how, how);
         }
         break;
       }
@@ -125,7 +126,7 @@ function present(cues, withSound = true) {
         // Ordinary: a quick spark where the flipper struck the ball; a hard strike adds light and a ring.
         if (c.x === undefined || c.speed < 500) break;
         const k = Math.min(1, c.speed / 2400);
-        effects.sparks(c.x, c.y, '#fff3d6', Math.round(3 + 7 * k), 140 + 220 * k);
+        effects.sparks(c.x, c.y, '#fff3d6', Math.round(3 + 7 * k), 140 + 220 * k, Math.atan2(c.vy, c.vx));
         if (k > 0.45) {
           effects.flare(c.x, c.y, '#ffe9b0', 28 + 40 * k, 0.16);
           effects.ring(c.x, c.y, '#fff3d6', 18 + 22 * k, 0.22);
@@ -134,7 +135,7 @@ function present(cues, withSound = true) {
       }
       case 'sling':
         if (c.x !== undefined) {
-          effects.sparks(c.x, c.y, C.solar, 7, 230);
+          effects.sparks(c.x, c.y, C.solar, 7, 230, Math.atan2(c.vy, c.vx));
           effects.flare(c.x, c.y, C.solar, 46, 0.18);
         }
         break;
@@ -173,7 +174,7 @@ function present(cues, withSound = true) {
         effects.ring(x, y, col, 54, 0.6);
         effects.sparks(x, y, col, c.route === 'deep' ? 16 : 10, 240);
         effects.beam([[SWITCH.x, SWITCH.y], [x, y]], col, 0.8);
-        if (c.v) effects.float(x, y - 26, `${c.route.toUpperCase()} +${fmt(c.v)}`, col);
+        if (c.v) effects.float(x, y - 26, `${c.route.toUpperCase()} +${fmt(c.v)}`, col, false, breakdown(c));
         break;
       }
       case 'kickback':
@@ -198,7 +199,7 @@ function present(cues, withSound = true) {
         const sup = c.tier === 'super';
         const gold = '#ffd65a';
         effects.sparks(x, y, gold, sup ? 60 : 30, sup ? 460 : 380);
-        if (!hero) effects.float(x, y - 20, `${sup ? 'SUPER JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT'}  ${fmt(c.v ?? 0)}`, sup ? '#ffe9a0' : '#ffffff', true);
+        if (!hero) effects.float(x, y - 20, `${sup ? 'SUPER JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT'}  ${fmt(c.v ?? 0)}`, sup ? '#ffe9a0' : '#ffffff', true, breakdown(c));
         effects.bang(sup ? 9 : 6);
         break;
       }
@@ -362,8 +363,9 @@ function runScenario(name) {
       autoplayStep(session, bot, DT);
       present(session.cues, false);
       session.cues = [];
+      // Effects age at the live game's 60 frames a second, so trails are the ones a player sees.
+      if (i % 12 === 11 || i === n - 1) effects.update(((i % 12) + 1) * DT, session.machine.world.balls);
     }
-    effects.update(sec, session.machine.world.balls);
     time = session.time;
     draw();
     return session.time;

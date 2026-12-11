@@ -9,6 +9,7 @@ import { CONSTELLATIONS } from '../rules/constellations.js';
 import { ORRERY_INSERT, PLUNGER, RAMPS, RAMP_HALF_WIDTH, SHOT_INSERTS, TABLE_H, TABLE_W, channelRails } from '../table/table-layout.js';
 import { FLOOR_FIGURES } from './celestial-engravings.js';
 import { C, font, glow, spacedText, star, withAlpha } from './palette.js';
+import { breakdown } from './ball-and-effects.js';
 import { JACKPOT_SPOT, PIECES, drawPieceFloor, drawPieceRoom, drawPieceSky, pieceFor, pieceMood, pieceStrength } from './set-pieces.js';
 
 /** Combo milestones, as levels: ×4 earns a light surge, ×7 the observatory's full reaction. */
@@ -96,7 +97,7 @@ export class Resonance {
         const [x, y] = JACKPOT_SPOT[c.where] ?? [O.x, O.y];
         if (c.tier === 'super') return this.show('super', { title: 'SUPER JACKPOT', sub: 'ECLIPSE BROKEN', v: c.v, x, y, color: ROSE });
         this.pulse(c.where === 'cradle' ? 'lunar' : c.where, GOLD);
-        return this.show('jackpot', { title: c.where === 'meridian' ? 'MERIDIAN JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT', sub: '', v: c.v, x, y, color: c.tier === 'phoenix' ? C.solar : GOLD });
+        return this.show('jackpot', { title: c.where === 'meridian' ? 'MERIDIAN JACKPOT' : c.tier === 'phoenix' ? 'PHOENIX JACKPOT' : 'JACKPOT', sub: breakdown(c), v: c.v, x, y, color: c.tier === 'phoenix' ? C.solar : GOLD });
       }
       case 'event': {
         if (c.name === 'skill') {
@@ -415,9 +416,11 @@ function drawBanner(ctx, m, still) {
   const small = m.tier === 'combo';
   const extra = m.also.length ? 18 : 0;
   // With a listed line the plate sits a little higher, so the flippers' pivots never cover it.
-  const y = (major ? 643 : 652) - (extra ? 3 : 0);
+  // An award with a breakdown gets a third line.
+  const how = !major && m.sub ? 14 : 0;
+  const y = (major ? 643 : 652) - (extra ? 3 : 0) - how / 2;
   const w = extra ? 304 : major ? 268 : small ? 204 : 240;
-  const h = (major ? 72 : small ? 48 : 54) + extra;
+  const h = (major ? 72 : small ? 48 : 54) + extra + how;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.translate(x, y);
@@ -461,8 +464,9 @@ function drawBanner(ctx, m, still) {
     line(`+${value}`, top + 3, 27, gold, 1);
     line(m.sub, top + 25, 10, C.parchment, 3);
   } else {
-    line(m.title, top - (h - extra) / 4, small ? 15 : 14, m.color, 2);
-    line(`+${value}`, top + (h - extra) / 4 - 1, small ? 19 : 21, gold, 1);
+    line(m.title, top - (h - extra - how) / 4 - how / 2, small ? 15 : 14, m.color, 2);
+    line(`+${value}`, top + (h - extra - how) / 4 - 1 - how / 2, small ? 19 : 21, gold, 1);
+    if (how) line(m.sub, top + h / 2 - extra / 2 - 11, 11, C.parchment, 1);
   }
   if (extra) line(m.also.join('  ·  '), h / 2 - 12, 13, '#ffffff', 0);
   ctx.restore();

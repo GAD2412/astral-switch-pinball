@@ -9,8 +9,8 @@
 export const SCENARIOS = {
   // The signature choice: a ball in the Meridian cradle, STABILIZE or SURGE, four constellations lit.
   gate: { seed: 13, until: 757.4333 },
-  // Twin Moon Multiball in play: a flipper meeting the ball, both ramp jackpots lit.
-  multiball: { seed: 5, until: 479.51 },
+  // Twin Moon Multiball rising: a ramp jackpot just paid at ×2, the moons over the table.
+  multiball: { seed: 11, until: 307.028 },
   // The Phoenix Jackpot, wings full: the bird of flame over the observatory.
   phoenix: { seed: 4, until: 352.544 },
   // Candidates kept for review of the other set pieces. The Wizard one is a practice game and says so.

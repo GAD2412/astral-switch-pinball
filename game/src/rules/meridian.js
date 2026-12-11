@@ -85,7 +85,7 @@ export class Meridian {
       const v = s.add(this.pot, s.radiantFactor(), 'jackpots');
       this.surge = 0;
       s.say('MERIDIAN JACKPOT', fmt(v), '#fff3c9', true);
-      s.cue('jackpot', { where: 'meridian', v });
+      s.cue('jackpot', { where: 'meridian', v, base: this.pot, mult: s.radiantFactor() });
       s.tally.jackpots += 1;
       s.tally.meridian += 1;
       this.gate.release('stabilize');

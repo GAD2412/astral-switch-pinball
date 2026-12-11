@@ -64,7 +64,7 @@ export const phoenixFlight = {
     drawBird(ctx, {
       x,
       y,
-      size: px * (0.45 + 0.4 * clamp01(age / 0.9)) * (1 - 0.45 * ease((age - LEAVE) / 1.1)),
+      size: px * (0.38 + 0.32 * clamp01(age / 0.9)) * (1 - 0.45 * ease((age - LEAVE) / 1.1)),
       tilt: still ? 0 : bank(age) * 0.7,
       squash: still ? 1 : 1 - Math.abs(bank(age)) * 0.45,
       spread: ease((age - 0.2) / 0.6),

@@ -61,7 +61,7 @@ export const twinMoons = {
       }
       const [u, v, z] = orbit(i, age);
       const [x, y, px] = view.at(u, v, z);
-      const r = (i ? 46 : 58) * px * shrink * clamp01(age / 0.25 + 0.3);
+      const r = (i ? 37 : 46) * px * shrink * clamp01(age / 0.25 + 0.3);
       ctx.globalCompositeOperation = 'lighter';
       glow(ctx, x, y, r * 1.7, i ? '#6fe3ff' : '#cfe0ff', 0.35 * a * shrink);
       ctx.globalCompositeOperation = 'source-over';

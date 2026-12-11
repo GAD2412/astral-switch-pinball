@@ -221,7 +221,7 @@ export class GameSession {
         this.onHit(e);
         break;
       case 'flipperHit':
-        this.cue('flipperHit', { speed: e.speed, x: e.ball.x, y: e.ball.y, side: e.id === 'flipperL' ? 'left' : 'right' });
+        this.cue('flipperHit', { speed: e.speed, x: e.ball.x, y: e.ball.y, vx: e.ball.vx, vy: e.ball.vy, side: e.id === 'flipperL' ? 'left' : 'right' });
         break;
       case 'rail':
         this.cue('rail', { speed: e.speed, layer: e.layer });
@@ -275,13 +275,13 @@ export class GameSession {
       this.bumperHits += 1;
       const pays = this.bumperHits <= 40;
       const v = this.add(pays ? SCORE.bumper : 10, this.radiantFactor());
-      this.cue('bumper', { id: e.id, speed: e.speed, v });
+      this.cue('bumper', { id: e.id, speed: e.speed, v, x: e.ball.x, y: e.ball.y });
       return;
     }
     if (e.kind === 'sling') {
       if (!e.kicked) return;
       this.add(SCORE.sling);
-      this.cue('sling', { id: e.id, x: e.ball.x, y: e.ball.y });
+      this.cue('sling', { id: e.id, x: e.ball.x, y: e.ball.y, vx: e.ball.vx, vy: e.ball.vy });
       return;
     }
     if (e.kind === 'drop') {
@@ -439,7 +439,7 @@ export class GameSession {
       this.light('solarPhoenix', 'phoenix');
       this.radiant = 0;
       this.say('PHOENIX JACKPOT', fmt(v), '#ffb547', true);
-      this.cue('jackpot', { where: 'telescope', v, tier: 'phoenix' });
+      this.cue('jackpot', { where: 'telescope', v, tier: 'phoenix', base: SCORE.phoenixJackpot, mult: this.radiantFactor() });
       this.tally.jackpots += 1;
     } else if (this.multiball) this.jackpot('telescope');
   }
@@ -455,7 +455,7 @@ export class GameSession {
     const v = this.add(base, mult, 'shots');
     this.highlight = { insert, t: this.time };
     const cv = level > 0 ? this.add(SCORE.combo * level, 1, 'shots') : 0;
-    this.cue('shot', { kind, insert, v: v + cv, level });
+    this.cue('shot', { kind, insert, v: v + cv, level, base, mult, combo: cv });
     if (level > 0) {
       this.say(`COMBO ×${level + 1}`, SHOT_LABEL[kind], '#ffe1a0');
     } else if (kind !== 'orrery') this.say(SHOT_LABEL[kind], fmt(v), '#e9dcc0');
@@ -474,7 +474,7 @@ export class GameSession {
     const mult = cappedMultiplier(this.syzygy.multiplierFor(route), this.radiantFactor(), deepSky);
     const v = this.add(SCORE.route[route], mult, 'routes');
     const chain = this.syzygy.add(route);
-    this.cue('route', { route, v });
+    this.cue('route', { route, v, base: SCORE.route[route], mult });
     if (chain.syzygy) {
       const sv = this.add(SCORE.syzygy[3], this.radiantFactor(), 'routes');
       this.say('SYZYGY', `Solar · Lunar · Deep aligned  ${fmt(sv)}`, '#fff3c9', true);
@@ -502,7 +502,7 @@ export class GameSession {
         this.eclipse = 0;
         this.light('eclipseGate', 'super');
         this.say('ECLIPSE SUPER JACKPOT', fmt(sv), '#ff8fb1', true);
-        this.cue('jackpot', { where: 'deep', v: sv, tier: 'super' });
+        this.cue('jackpot', { where: 'deep', v: sv, tier: 'super', base: SCORE.eclipseSuper, mult: this.radiantFactor() });
         this.tally.supers += 1;
       } else if (!p.has('eclipseGate', 'deep1')) this.light('eclipseGate', 'deep1');
       else if (!p.has('eclipseGate', 'deep2')) this.light('eclipseGate', 'deep2');

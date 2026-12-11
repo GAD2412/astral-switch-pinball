@@ -7,7 +7,7 @@
 **Astral Switch — The Last Observatory** is a strategic adventure pinball game for the browser.
 The observatory has lost five constellations. You restore them by choosing where the ball goes.
 
-![Twin Moon Multiball: a flipper meeting the ball, with both ramp jackpots lit and their values on the panel](screenshots/1-cover.jpg)
+![Twin Moon Multiball: the moons rise as a ramp jackpot pays 1,000,000, shown as 500,000 × 2](screenshots/1-cover.jpg)
 
 ## The idea: you steer the ball's route
 
@@ -167,7 +167,7 @@ the same flipper and plunger inputs a person does), replayed from its seed with 
 captured with `node tools/take-screenshots.mjs`. Nothing is composited; the HUD says **DEMO PLAY ·
 NOT RECORDED** because those games never reach the high-score table.
 
-The four frames: Twin Moon Multiball with both ramp jackpots lit (seed 5); the Phoenix Jackpot
+The four frames: Twin Moon Multiball as a doubled jackpot pays (seed 11); the Phoenix Jackpot
 (seed 4); the Codex map of the table (seed 13); and the results card of a game that restored the sky
 (seed 364). `?shot=gate` shows the Meridian choice, `?shot=restored` the finale, `?shot=eclipse`
 totality and `?shot=wizard` Wizard Mode.
